@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f8fa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<link rel="manifest" href="pwa/manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="pwa/app-sync.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;}
+html,body,x-dc{height:100%;margin:0;}
+::-webkit-scrollbar{width:0;height:0;}
+a{color:oklch(0.6 0.14 240);text-decoration:none;} a:hover{color:oklch(0.52 0.14 240);}
+button{font-family:'IBM Plex Sans',sans-serif;-webkit-tap-highlight-color:transparent;}
+input{font-family:'IBM Plex Sans',sans-serif;}
+</style>
+</helmet>
+<div style="position:relative;height:100%;display:flex;flex-direction:column;background:oklch(0.975 0.004 250);font-family:'IBM Plex Sans',sans-serif;color:oklch(0.28 0.02 255);overflow:hidden;">
+
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 16px 10px;flex-shrink:0;">
+    <div>
+      <div style="font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:oklch(0.58 0.02 255);">Heute</div>
+      <div style="font:600 19px/1.1 'IBM Plex Sans',sans-serif;color:oklch(0.28 0.02 255);margin-top:5px;">{{ dateLabel }}</div>
+    </div>
+    <div style="position:relative;width:50px;height:50px;border-radius:50%;{{ ringStyle }}flex-shrink:0;">
+      <div style="position:absolute;inset:6px;border-radius:50%;background:oklch(0.99 0.003 250);display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <span style="font:600 16px/1 'IBM Plex Mono',monospace;color:oklch(0.3 0.02 255);">{{ todayMet }}</span>
+        <span style="font:500 8px/1 'IBM Plex Mono',monospace;color:oklch(0.6 0.02 255);margin-top:1px;">/ {{ todayTotal }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex:1;overflow-y:auto;padding:2px 14px 14px;">
+
+    <sc-if value="{{ viewHeute }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0;">
+          <span style="font:600 11px/1 'IBM Plex Mono';letter-spacing:.1em;text-transform:uppercase;color:oklch(0.58 0.02 255);">Gewohnheiten</span>
+          <button onClick="{{ toggleEdit }}" style="border:none;background:transparent;font:600 12px/1 'IBM Plex Sans';color:oklch(0.5 0.13 175);cursor:pointer;padding:4px;">{{ editLabel }}</button>
+        </div>
+
+        <sc-for list="{{ habits }}" as="item" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:12px;background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:15px;padding:12px 14px;">
+            <span style="width:8px;height:36px;border-radius:4px;background:{{ item.accent }};flex-shrink:0;"></span>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:7px;"><span style="width:8px;height:8px;border-radius:50%;background:{{ item.metDotColor }};flex-shrink:0;"></span><span style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.38 0.02 255);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</span></div>
+              <div style="font:500 12px/1.3 'IBM Plex Mono';color:oklch(0.58 0.02 255);margin-top:4px;">{{ item.subLabel }}</div>
+            </div>
+
+            <sc-if value="{{ editMode }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ item.remove }}" style="height:44px;padding:0 12px;border:1px solid oklch(0.88 0.03 25);border-radius:12px;background:oklch(0.97 0.02 25);color:oklch(0.55 0.15 25);font:600 12px/1;cursor:pointer;flex-shrink:0;">Entfernen</button>
+            </sc-if>
+            <sc-if value="{{ item.showControls }}" hint-placeholder-val="{{ true }}">
+              <sc-if value="{{ item.isCountReset }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;gap:7px;flex-shrink:0;"><button onClick="{{ item.inc }}" style="{{ item.btnNeutral }}">+1</button><button onClick="{{ item.zero }}" style="{{ item.btnAccent }}">0</button></div>
+              </sc-if>
+              <sc-if value="{{ item.isPlusMinus }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;gap:7px;flex-shrink:0;"><button onClick="{{ item.dec }}" style="{{ item.btnNeutral }}">−</button><button onClick="{{ item.inc }}" style="{{ item.btnAccent }}">+</button></div>
+              </sc-if>
+              <sc-if value="{{ item.isHalfStep }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;gap:7px;flex-shrink:0;"><button onClick="{{ item.dec }}" style="{{ item.btnNeutralSm }}">−0,5</button><button onClick="{{ item.inc }}" style="{{ item.btnAccentSm }}">+0,5</button></div>
+              </sc-if>
+              <sc-if value="{{ item.isToggle }}" hint-placeholder-val="{{ true }}">
+                <button onClick="{{ item.toggle }}" style="{{ item.toggleBtnStyle }}">umschalten</button>
+              </sc-if>
+            </sc-if>
+          </div>
+        </sc-for>
+
+        <button onClick="{{ openForm }}" style="width:100%;height:52px;border:1.5px dashed oklch(0.82 0.01 255);border-radius:15px;background:transparent;color:oklch(0.5 0.02 255);font:600 14px/1 'IBM Plex Sans';cursor:pointer;">+ Gewohnheit hinzufügen</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ viewStats }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+
+        <sc-if value="{{ hasStreak }}" hint-placeholder-val="{{ true }}">
+          <div style="background:oklch(0.58 0.14 155);border-radius:18px;padding:16px 18px;color:oklch(0.99 0 0);display:flex;align-items:baseline;justify-content:space-between;">
+            <div><div style="font:600 11px/1 'IBM Plex Mono';letter-spacing:.08em;text-transform:uppercase;opacity:.85;">{{ streakName }} in Folge</div><div style="font:600 44px/1 'IBM Plex Mono';margin-top:6px;">{{ streakDays }}<span style="font-size:16px;font-weight:500;opacity:.9;"> Tage</span></div></div>
+            <div style="text-align:right;font:500 12px/1.4 'IBM Plex Mono';opacity:.85;">{{ recordLabel }}</div>
+          </div>
+        </sc-if>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <sc-for list="{{ habitStats }}" as="s" hint-placeholder-count="4">
+            <div style="background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:15px;padding:14px;">
+              <div style="display:flex;align-items:center;gap:7px;"><span style="width:8px;height:8px;border-radius:3px;background:{{ s.accent }};"></span><span style="font:600 12px/1 'IBM Plex Sans';color:oklch(0.44 0.02 255);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.name }}</span></div>
+              <div style="font:600 26px/1 'IBM Plex Mono';color:{{ s.accentDark }};margin-top:9px;">{{ s.value }}</div>
+              <div style="font:500 11px/1 'IBM Plex Mono';color:oklch(0.6 0.02 255);margin-top:5px;">{{ s.unit }}</div>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:16px;padding:15px 14px;">
+          <div style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.4 0.02 255);margin-bottom:12px;">Diese Woche · Ziele erreicht</div>
+          <div style="display:flex;gap:6px;">
+            <sc-for list="{{ weekData }}" as="d" hint-placeholder-count="7">
+              <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;">
+                <div style="width:100%;aspect-ratio:1;border-radius:10px;{{ d.style }}display:flex;align-items:center;justify-content:center;font:600 13px/1 'IBM Plex Mono';">{{ d.scoreLabel }}</div>
+                <span style="font:500 10px/1 'IBM Plex Mono';color:oklch(0.55 0.02 255);">{{ d.label }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:16px;padding:15px 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.4 0.02 255);">Letzte 5 Wochen</div>
+            <div style="display:flex;align-items:center;gap:5px;"><span style="font:500 9px/1 'IBM Plex Mono';color:oklch(0.6 0.02 255);">wenig</span><span style="width:11px;height:11px;border-radius:3px;background:oklch(0.94 0.008 175);"></span><span style="width:11px;height:11px;border-radius:3px;background:oklch(0.75 0.09 175);"></span><span style="width:11px;height:11px;border-radius:3px;background:oklch(0.55 0.13 175);"></span><span style="font:500 9px/1 'IBM Plex Mono';color:oklch(0.6 0.02 255);">viel</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">
+            <sc-for list="{{ monthData }}" as="c" hint-placeholder-count="35">
+              <div style="aspect-ratio:1;border-radius:6px;{{ c.style }}"></div>
+            </sc-for>
+          </div>
+        </div>
+
+      </div>
+    </sc-if>
+
+  </div>
+
+  <div style="display:flex;gap:8px;padding:9px 14px;border-top:1px solid oklch(0.91 0.005 255);background:oklch(0.99 0.003 250);flex-shrink:0;">
+    <button onClick="{{ goHeute }}" style="{{ heuteTabStyle }}">Heute</button>
+    <button onClick="{{ goStats }}" style="{{ statsTabStyle }}">Statistik</button>
+  </div>
+
+  <sc-if value="{{ formOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:oklch(0.2 0.02 255 / .45);display:flex;flex-direction:column;justify-content:flex-end;z-index:10;">
+      <div onClick="{{ closeForm }}" style="flex:1;"></div>
+      <div style="background:oklch(0.99 0.003 250);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:88%;overflow-y:auto;box-shadow:0 -12px 40px oklch(0.2 0.02 255 / .2);">
+        <div style="width:40px;height:4px;border-radius:2px;background:oklch(0.88 0.01 255);margin:0 auto 16px;"></div>
+        <div style="font:600 18px/1 'IBM Plex Sans';margin-bottom:16px;">Neue Gewohnheit</div>
+
+        <label style="font:600 12px/1 'IBM Plex Sans';color:oklch(0.45 0.02 255);">Name</label>
+        <input value="{{ fName }}" onInput="{{ setName }}" placeholder="z. B. Meditation" style="width:100%;height:48px;margin:7px 0 16px;padding:0 14px;border:1.5px solid oklch(0.88 0.01 255);border-radius:12px;font:500 15px/1 'IBM Plex Sans';background:#fff;color:oklch(0.28 0.02 255);outline:none;">
+
+        <label style="font:600 12px/1 'IBM Plex Sans';color:oklch(0.45 0.02 255);">Art</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:7px 0 16px;">
+          <button onClick="{{ setKindAtMost }}" style="{{ kindAtMostStyle }}">Weniger ist besser</button>
+          <button onClick="{{ setKindAtLeast }}" style="{{ kindAtLeastStyle }}">Menge zum Ziel</button>
+          <button onClick="{{ setKindDone }}" style="{{ kindDoneStyle }}">Ja / Nein</button>
+          <button onClick="{{ setKindHours }}" style="{{ kindHoursStyle }}">Stunden</button>
+        </div>
+
+        <sc-if value="{{ showGoal }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;gap:10px;margin-bottom:16px;">
+            <div style="flex:1;"><label style="font:600 12px/1 'IBM Plex Sans';color:oklch(0.45 0.02 255);">Ziel</label><input value="{{ fGoal }}" onInput="{{ setGoal }}" type="number" inputmode="decimal" style="width:100%;height:48px;margin-top:7px;padding:0 14px;border:1.5px solid oklch(0.88 0.01 255);border-radius:12px;font:500 15px/1 'IBM Plex Mono';background:#fff;color:oklch(0.28 0.02 255);outline:none;"></div>
+            <div style="flex:1;"><label style="font:600 12px/1 'IBM Plex Sans';color:oklch(0.45 0.02 255);">Einheit</label><input value="{{ fUnit }}" onInput="{{ setUnit }}" placeholder="Stk" style="width:100%;height:48px;margin-top:7px;padding:0 14px;border:1.5px solid oklch(0.88 0.01 255);border-radius:12px;font:500 15px/1 'IBM Plex Sans';background:#fff;color:oklch(0.28 0.02 255);outline:none;"></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ showStreak }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ toggleStreak }}" style="{{ streakToggleStyle }}">{{ streakToggleLabel }}</button>
+        </sc-if>
+
+        <label style="font:600 12px/1 'IBM Plex Sans';color:oklch(0.45 0.02 255);">Farbe</label>
+        <div style="display:flex;gap:10px;margin:9px 0 22px;flex-wrap:wrap;">
+          <sc-for list="{{ hueOptions }}" as="h" hint-placeholder-count="8">
+            <button onClick="{{ h.onClick }}" style="{{ h.style }}"></button>
+          </sc-for>
+        </div>
+
+        <div style="display:flex;gap:10px;">
+          <button onClick="{{ closeForm }}" style="flex:1;height:52px;border:1.5px solid oklch(0.88 0.01 255);border-radius:13px;background:#fff;color:oklch(0.45 0.02 255);font:600 15px/1;cursor:pointer;">Abbrechen</button>
+          <button onClick="{{ saveHabit }}" style="{{ saveBtnStyle }}">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:360,&quot;height&quot;:800},&quot;waterGoal&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:8,&quot;min&quot;:4,&quot;max&quot;:12,&quot;unit&quot;:&quot;Gläser&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ziele&quot;},&quot;sleepTarget&quot;:{&quot;editor&quot;:&quot;float&quot;,&quot;default&quot;:7.5,&quot;min&quot;:5,&quot;max&quot;:10,&quot;step&quot;:0.5,&quot;unit&quot;:&quot;h&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ziele&quot;},&quot;storageKey&quot;:{&quot;editor&quot;:null,&quot;default&quot;:&quot;habitdata_v1&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+    this.state = {
+      view:'heute', data:{}, defs:[], today:this._ds(),
+      editMode:false, formOpen:false,
+      fName:'', fKind:'atLeast', fGoal:'8', fUnit:'', fHue:240, fStreak:false
+    };
+  }
+  _ds(d){ d=d||new Date(); const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+  _key(){ return this.props.storageKey || 'habitdata_v1'; }
+  _defsKey(){ return this._key()+'__defs'; }
+  _save(data){ try{ localStorage.setItem(this._key(), JSON.stringify(data)); }catch(e){} }
+  _saveDefs(defs){ try{ localStorage.setItem(this._defsKey(), JSON.stringify(defs)); }catch(e){} }
+
+  _defaultDefs(){
+    return [
+      { id:'cig', name:'Zigaretten', hue:155, controlKind:'countReset', goalType:'atMost', goal:0, unit:'Stk', step:1, trackStreak:true },
+      { id:'water', name:'Wasser', hue:240, controlKind:'plusminus', goalType:'atLeast', goal:this._goal(), unit:'Gläser', step:1, trackStreak:false },
+      { id:'training', name:'Training', hue:300, controlKind:'toggle', goalType:'done', goal:1, unit:'', step:1, trackStreak:false },
+      { id:'sleep', name:'Schlaf', hue:65, controlKind:'halfstep', goalType:'atLeast', goal:this._target(), unit:'h', step:0.5, trackStreak:false }
+    ];
+  }
+  _goal(){ return this.props.waterGoal ?? 8; }
+  _target(){ return this.props.sleepTarget ?? 7.5; }
+
+  componentDidMount(){
+    let data={}, defs=null;
+    try{ data = JSON.parse(localStorage.getItem(this._key())||'null') || {}; }catch(e){}
+    try{ defs = JSON.parse(localStorage.getItem(this._defsKey())||'null'); }catch(e){}
+    const live = !!window.HabitAPI;
+    if(!defs || !defs.length) defs = this._defaultDefs();
+    if(!live && (!data || Object.keys(data).length===0)){ data=this._seed(defs); this._save(data); }
+    this._saveDefs(defs);
+    this.setState({ data, defs });
+    if(live){
+      Promise.all([window.HabitAPI.loadDefs(), window.HabitAPI.load()]).then(([dres,res])=>{
+        const patch={};
+        if(dres && dres.ok && dres.defs && dres.defs.length){ patch.defs=dres.defs; this._saveDefs(dres.defs); }
+        else { window.HabitAPI.saveDefs(defs); }
+        if(res && res.ok && res.days){ const d={...this.state.data}; res.days.forEach(r=>{ d[r.date]={...(d[r.date]||{}), ...r.values}; }); this._save(d); patch.data=d; }
+        if(Object.keys(patch).length) this.setState(patch);
+        if(window.SyncQueue) window.SyncQueue.flush();
+      }).catch(()=>{});
+    }
+    this._tick = setInterval(()=>{ const t=this._ds(); if(t!==this.state.today) this.setState({today:t}); }, 30000);
+  }
+  componentWillUnmount(){ if(this._tick) clearInterval(this._tick); }
+  _pushDay(){ if(window.SyncQueue){ const v=this.state.data[this.state.today]||{}; window.SyncQueue.enqueue({date:this.state.today, values:v}); } }
+  _pushDefs(){ if(window.HabitAPI) window.HabitAPI.saveDefs(this.state.defs); }
+
+  _seed(defs){
+    const data={};
+    for(let i=34;i>=1;i--){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const day={};
+      defs.forEach(def=>{
+        if(def.goalType==='atMost') day[def.id]= Math.random()<0.7?0:Math.ceil(Math.random()*6);
+        else if(def.goalType==='done') day[def.id]= Math.random()<0.55?1:0;
+        else if(def.controlKind==='halfstep') day[def.id]= Math.round((5.5+Math.random()*3.2)*2)/2;
+        else day[def.id]= Math.max(0, Math.round(def.goal*(0.5+Math.random()*0.7)));
+      });
+      data[ds]=day;
+    }
+    data[this._ds()]={};
+    return data;
+  }
+  _day(ds){ return this.state.data[ds]||{}; }
+  _val(ds,id){ const d=this._day(ds); return d[id]||0; }
+  _update(id, fn){ this.setState(s=>{ const data={...s.data}; const day={...(data[s.today]||{})}; day[id]=fn(day[id]||0); data[s.today]=day; this._save(data); return {data}; }, ()=>this._pushDay()); }
+  _met(def,val){ if(def.goalType==='atMost') return val<=def.goal; if(def.goalType==='done') return val>=1; return val>=def.goal; }
+  _dayMet(ds){ let m=0; this.state.defs.forEach(def=>{ if(this._met(def,this._val(ds,def.id))) m++; }); return m; }
+
+  _streakDef(){ return this.state.defs.find(d=>d.trackStreak); }
+  _streak(){ const def=this._streakDef(); if(!def) return 0; let s=0; for(let i=0;i<500;i++){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const day=this.state.data[ds]; if(day && this._met(def,day[def.id]||0)) s++; else break; } return s; }
+  _record(){ const def=this._streakDef(); if(!def) return 0; const keys=Object.keys(this.state.data).sort(); let best=0,cur=0,prev=null; for(const k of keys){ if(prev){ if(Math.round((new Date(k)-new Date(prev))/86400000)!==1) cur=0; } if(this._met(def,this.state.data[k][def.id]||0)){ cur++; if(cur>best)best=cur; } else cur=0; prev=k; } return best; }
+
+  _de(n,dec){ return Number(n).toFixed(dec).replace('.',','); }
+  _acc(hue){ return `oklch(0.58 0.14 ${hue})`; }
+  _soft(hue){ return `oklch(0.95 0.035 ${hue})`; }
+  _dark(hue){ return `oklch(0.46 0.13 ${hue})`; }
+  _cell(met,total,txt){ const r=total?met/total:0; const i=Math.min(4,Math.round(r*4)); const bg=['oklch(0.94 0.008 175)','oklch(0.86 0.05 175)','oklch(0.75 0.09 175)','oklch(0.64 0.12 175)','oklch(0.55 0.13 175)'][i]; const col=i>=3?'oklch(0.99 0 0)':'oklch(0.42 0.02 255)'; return `background:${bg};`+(txt?`color:${col};`:''); }
+
+  removeHabit(id){ this.setState(s=>{ const defs=s.defs.filter(d=>d.id!==id); this._saveDefs(defs); return {defs}; }, ()=>this._pushDefs()); }
+  _setKind(k){ const g={atMost:'0',atLeast:'8',done:'1',hours:'8'}[k]; const u={atMost:'Stk',atLeast:'',done:'',hours:'h'}[k]; this.setState({fKind:k, fGoal:g, fUnit:u, fStreak:k==='atMost'}); }
+  saveHabit(){
+    const s=this.state; if(!s.fName.trim()) return;
+    const map={ atMost:{controlKind:'countReset',goalType:'atMost',step:1}, atLeast:{controlKind:'plusminus',goalType:'atLeast',step:1}, done:{controlKind:'toggle',goalType:'done',step:1}, hours:{controlKind:'halfstep',goalType:'atLeast',step:0.5} };
+    const m=map[s.fKind];
+    const def={ id:'h'+Date.now(), name:s.fName.trim(), hue:s.fHue, goal: s.fKind==='done'?1:(parseFloat(String(s.fGoal).replace(',','.'))||0), unit: s.fKind==='done'?'':s.fUnit, trackStreak: s.fKind==='atMost'&&s.fStreak, ...m };
+    this.setState(st=>{ const defs=[...st.defs, def]; this._saveDefs(defs); return { defs, formOpen:false, fName:'', fKind:'atLeast', fGoal:'8', fUnit:'', fHue:240, fStreak:false }; }, ()=>this._pushDefs());
+  }
+
+  renderVals(){
+    const view=this.state.view, defs=this.state.defs, today=this.state.today;
+    const todayMet=this._dayMet(today), total=defs.length;
+
+    const habits = defs.map(def=>{
+      const val=this._val(today,def.id); const met=this._met(def,val);
+      const acc=this._acc(def.hue), soft=this._soft(def.hue), dark=this._dark(def.hue);
+      let sub;
+      if(def.goalType==='atMost'){ const st=this._streak(); sub = met ? (def.trackStreak? val+' '+def.unit+' · Streak '+st+' Tage' : val+' '+def.unit+' · Ziel ≤ '+def.goal) : val+' '+def.unit+' heute'; }
+      else if(def.goalType==='done'){ sub = met?'erledigt':'noch offen'; }
+      else if(def.controlKind==='halfstep'){ sub = this._de(val,1)+' / '+this._de(def.goal,1)+' '+def.unit + (met?' · erreicht':''); }
+      else { sub = val+' / '+def.goal+' '+def.unit + (met?' · erreicht':''); }
+      const bN="width:46px;height:46px;border:none;border-radius:12px;background:oklch(0.95 0.008 255);color:oklch(0.32 0.02 255);font:600 17px/1;cursor:pointer;";
+      const bA=`width:46px;height:46px;border:none;border-radius:12px;background:${soft};color:${dark};font:600 17px/1;cursor:pointer;`;
+      const bNs="width:50px;height:46px;border:none;border-radius:12px;background:oklch(0.95 0.008 255);color:oklch(0.32 0.02 255);font:600 12px/1;cursor:pointer;";
+      const bAs=`width:50px;height:46px;border:none;border-radius:12px;background:${soft};color:${dark};font:600 12px/1;cursor:pointer;`;
+      return {
+        id:def.id, name:def.name, accent:acc, subLabel:sub,
+        metDotColor: met?acc:'oklch(0.87 0.01 255)',
+        showControls: !this.state.editMode,
+        isCountReset:def.controlKind==='countReset', isPlusMinus:def.controlKind==='plusminus',
+        isHalfStep:def.controlKind==='halfstep', isToggle:def.controlKind==='toggle',
+        btnNeutral:bN, btnAccent:bA, btnNeutralSm:bNs, btnAccentSm:bAs,
+        toggleBtnStyle:`height:46px;padding:0 18px;border:none;border-radius:12px;font:600 13px/1;cursor:pointer;`+(met?`background:${acc};color:oklch(0.99 0 0);`:`background:${soft};color:${dark};`),
+        inc: ()=>this._update(def.id, v=>Math.min(999, v+(def.step||1))),
+        dec: ()=>this._update(def.id, v=>Math.max(0, v-(def.step||1))),
+        zero: ()=>this._update(def.id, ()=>0),
+        toggle: ()=>this._update(def.id, v=>v?0:1),
+        remove: ()=>this.removeHabit(def.id)
+      };
+    });
+
+    const last7=[]; for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); last7.push({ds:this._ds(d),date:d}); }
+    const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+    const weekData=last7.map(x=>{ const m=this._dayMet(x.ds); return { label:WD[x.date.getDay()], scoreLabel:String(m), style:this._cell(m,total,true) }; });
+    const monthData=[]; for(let i=34;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); monthData.push({ style:this._cell(this._dayMet(ds),total,false) }); }
+
+    const habitStats = defs.map(def=>{
+      let sum=0,cnt=0,metDays=0; last7.forEach(x=>{ const v=this._val(x.ds,def.id); sum+=v; if(v>0)cnt++; if(this._met(def,v))metDays++; });
+      let value, unit;
+      if(def.goalType==='done'){ value = metDays+'/7'; unit='erledigt'; }
+      else if(def.goalType==='atMost'){ value = metDays+'/7'; unit='Tage im Ziel'; }
+      else if(def.controlKind==='halfstep'){ value = this._de((cnt?sum/cnt:0),1); unit='Ø '+def.unit; }
+      else { value = this._de(sum/7,1); unit='Ø '+def.unit+' / Tag'; }
+      return { name:def.name, value, unit, accent:this._acc(def.hue), accentDark:this._dark(def.hue) };
+    });
+
+    const ringPct = total? Math.round(todayMet/total*100):0;
+    const tabBase="flex:1;height:50px;border:none;border-radius:13px;font:600 15px/1 'IBM Plex Sans';cursor:pointer;";
+    const tabOn=tabBase+"background:oklch(0.28 0.02 255);color:oklch(0.99 0 0);";
+    const tabOff=tabBase+"background:oklch(0.94 0.008 255);color:oklch(0.5 0.02 255);";
+
+    const kindBtn=(active)=>"height:46px;border-radius:12px;font:600 12px/1.1 'IBM Plex Sans';cursor:pointer;padding:0 6px;"+(active?"border:1.5px solid oklch(0.5 0.13 175);background:oklch(0.95 0.03 175);color:oklch(0.42 0.13 175);":"border:1.5px solid oklch(0.88 0.01 255);background:#fff;color:oklch(0.45 0.02 255);");
+    const hueList=[155,240,300,65,180,25,330,110];
+    const hueOptions=hueList.map(h=>({ style:`width:38px;height:38px;border-radius:11px;cursor:pointer;background:${this._acc(h)};`+(this.state.fHue===h?"border:3px solid oklch(0.3 0.02 255);":"border:3px solid oklch(1 0 0);box-shadow:0 0 0 1px oklch(0.88 0.01 255);"), onClick:()=>this.setState({fHue:h}) }));
+
+    return {
+      dateLabel: new Date().toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'}),
+      ringStyle:`background:conic-gradient(oklch(0.58 0.13 175) ${ringPct}%, oklch(0.9 0.01 250) 0);`,
+      todayMet, todayTotal:total,
+      viewHeute:view==='heute', viewStats:view==='statistik',
+      habits,
+      editMode:this.state.editMode, editLabel:this.state.editMode?'Fertig':'Bearbeiten',
+      toggleEdit:()=>this.setState(s=>({editMode:!s.editMode})),
+      openForm:()=>this.setState({formOpen:true}),
+      closeForm:()=>this.setState({formOpen:false}),
+      formOpen:this.state.formOpen,
+
+      hasStreak: !!this._streakDef(), streakName: this._streakDef()?this._streakDef().name:'',
+      streakDays:this._streak(), recordLabel:'Rekord '+this._record()+' Tage',
+      habitStats, weekData, monthData,
+
+      goHeute:()=>this.setState({view:'heute'}), goStats:()=>this.setState({view:'statistik'}),
+      heuteTabStyle:view==='heute'?tabOn:tabOff, statsTabStyle:view==='statistik'?tabOn:tabOff,
+
+      fName:this.state.fName, fGoal:this.state.fGoal, fUnit:this.state.fUnit,
+      setName:(e)=>this.setState({fName:e.target.value}),
+      setGoal:(e)=>this.setState({fGoal:e.target.value}),
+      setUnit:(e)=>this.setState({fUnit:e.target.value}),
+      setKindAtMost:()=>this._setKind('atMost'), setKindAtLeast:()=>this._setKind('atLeast'),
+      setKindDone:()=>this._setKind('done'), setKindHours:()=>this._setKind('hours'),
+      kindAtMostStyle:kindBtn(this.state.fKind==='atMost'), kindAtLeastStyle:kindBtn(this.state.fKind==='atLeast'),
+      kindDoneStyle:kindBtn(this.state.fKind==='done'), kindHoursStyle:kindBtn(this.state.fKind==='hours'),
+      showGoal:this.state.fKind!=='done', showStreak:this.state.fKind==='atMost',
+      toggleStreak:()=>this.setState(s=>({fStreak:!s.fStreak})),
+      streakToggleLabel:this.state.fStreak?'✓ Streak zählen (rauchfreie Tage)':'Streak zählen (rauchfreie Tage)',
+      streakToggleStyle:"width:100%;height:46px;border-radius:12px;font:600 13px/1;cursor:pointer;margin-bottom:16px;"+(this.state.fStreak?"border:1.5px solid oklch(0.5 0.13 155);background:oklch(0.95 0.03 155);color:oklch(0.42 0.13 155);":"border:1.5px solid oklch(0.88 0.01 255);background:#fff;color:oklch(0.45 0.02 255);"),
+      hueOptions,
+      saveBtnStyle:"flex:1.4;height:52px;border:none;border-radius:13px;font:600 15px/1;cursor:pointer;"+(this.state.fName.trim()?"background:oklch(0.28 0.02 255);color:oklch(0.99 0 0);":"background:oklch(0.85 0.01 255);color:oklch(0.65 0.02 255);"),
+      saveHabit:()=>this.saveHabit()
+    };
+  }
+}
+</script>
+</body>
+</html>
