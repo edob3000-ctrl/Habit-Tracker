@@ -103,6 +103,13 @@ input{font-family:'IBM Plex Sans',sans-serif;}
           </sc-for>
         </div>
 
+        <div style="display:flex;gap:6px;">
+          <button onClick="{{ setPeriodWoche }}" style="{{ periodWocheStyle }}">Woche</button>
+          <button onClick="{{ setPeriodMonat }}" style="{{ periodMonatStyle }}">Monat</button>
+          <button onClick="{{ setPeriodJahr }}" style="{{ periodJahrStyle }}">Jahr</button>
+        </div>
+
+        <sc-if value="{{ periodWoche }}" hint-placeholder-val="{{ true }}">
         <div style="background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:16px;padding:15px 14px;">
           <div style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.4 0.02 255);margin-bottom:12px;">Diese Woche · Ziele erreicht</div>
           <div style="display:flex;gap:6px;">
@@ -126,6 +133,32 @@ input{font-family:'IBM Plex Sans',sans-serif;}
             </sc-for>
           </div>
         </div>
+        </sc-if>
+
+        <sc-if value="{{ periodMonat }}" hint-placeholder-val="{{ false }}">
+        <div style="background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:16px;padding:15px 14px;">
+          <div style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.4 0.02 255);margin-bottom:12px;">{{ monthLabel }} · Ziele erreicht</div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">
+            <sc-for list="{{ calendarCells }}" as="c" hint-placeholder-count="35">
+              <div style="aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 10px/1 'IBM Plex Mono';{{ c.style }}">{{ c.scoreLabel }}</div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ periodJahr }}" hint-placeholder-val="{{ false }}">
+        <div style="background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:16px;padding:15px 14px;">
+          <div style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.4 0.02 255);margin-bottom:12px;">{{ yearLabel }} · Ø Ziele pro Tag</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            <sc-for list="{{ yearMonths }}" as="m" hint-placeholder-count="12">
+              <div style="border-radius:10px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;{{ m.style }}">
+                <span style="font:600 13px/1 'IBM Plex Mono';">{{ m.scoreLabel }}</span>
+                <span style="font:500 10px/1 'IBM Plex Mono';opacity:.75;">{{ m.label }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
 
       </div>
     </sc-if>
@@ -189,7 +222,7 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       view:'heute', data:{}, defs:[], today:this._ds(),
-      editMode:false, formOpen:false,
+      editMode:false, formOpen:false, statPeriod:'woche',
       fName:'', fKind:'atLeast', fGoal:'8', fUnit:'', fHue:240, fStreak:false
     };
   }
@@ -266,6 +299,7 @@ class Component extends DCLogic {
   _acc(hue){ return `oklch(0.58 0.14 ${hue})`; }
   _soft(hue){ return `oklch(0.95 0.035 ${hue})`; }
   _dark(hue){ return `oklch(0.46 0.13 ${hue})`; }
+  _periodBtn(active){ return "flex:1;height:38px;border:none;border-radius:10px;font:600 12px/1 'IBM Plex Sans';cursor:pointer;"+(active?"background:oklch(0.28 0.02 255);color:oklch(0.99 0 0);":"background:oklch(0.95 0.008 255);color:oklch(0.45 0.02 255);"); }
   _cell(met,total,txt){ const r=total?met/total:0; const i=Math.min(4,Math.round(r*4)); const bg=['oklch(0.94 0.008 175)','oklch(0.86 0.05 175)','oklch(0.75 0.09 175)','oklch(0.64 0.12 175)','oklch(0.55 0.13 175)'][i]; const col=i>=3?'oklch(0.99 0 0)':'oklch(0.42 0.02 255)'; return `background:${bg};`+(txt?`color:${col};`:''); }
 
   removeHabit(id){ this.setState(s=>{ const defs=s.defs.filter(d=>d.id!==id); this._saveDefs(defs); return {defs}; }, ()=>this._pushDefs()); }
@@ -317,6 +351,22 @@ class Component extends DCLogic {
     const weekData=last7.map(x=>{ const m=this._dayMet(x.ds); return { label:WD[x.date.getDay()], scoreLabel:String(m), style:this._cell(m,total,true) }; });
     const monthData=[]; for(let i=34;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const m=this._dayMet(ds); monthData.push({ scoreLabel:String(m), style:this._cell(m,total,true) }); }
 
+    const y=now.getFullYear(), moIdx=now.getMonth();
+    const first=new Date(y,moIdx,1); const startOffset=(first.getDay()+6)%7;
+    const daysInMonth=new Date(y,moIdx+1,0).getDate();
+    const calendarCells=[]; for(let i=0;i<startOffset;i++) calendarCells.push({scoreLabel:'',style:'background:transparent;'});
+    for(let d=1;d<=daysInMonth;d++){ const dt=new Date(y,moIdx,d); const ds=this._ds(dt); const m=this._dayMet(ds); calendarCells.push({ scoreLabel:String(m), style:this._cell(m,total,true) }); }
+    const monthLabel=now.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+
+    const MN=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+    const yearMonths=[]; for(let mIdx=0;mIdx<12;mIdx++){
+      const dim=new Date(y,mIdx+1,0).getDate(); let sum=0,cnt=0;
+      for(let d=1;d<=dim;d++){ const dt=new Date(y,mIdx,d); if(dt>now) break; const ds=this._ds(dt); if(this.state.data[ds]){ sum+=this._dayMet(ds); cnt++; } }
+      const avg=cnt?sum/cnt:null;
+      yearMonths.push({ label:MN[mIdx], scoreLabel: avg==null?'–':this._de(avg,1), style: avg==null?'background:oklch(0.96 0.005 255);color:oklch(0.7 0.01 255);':this._cell(Math.round(avg),total,true) });
+    }
+    const yearLabel=String(y);
+
     const habitStats = defs.map(def=>{
       let sum=0,cnt=0,metDays=0; last7.forEach(x=>{ const v=this._val(x.ds,def.id); sum+=v; if(v>0)cnt++; if(this._met(def,v))metDays++; });
       let value, unit;
@@ -350,7 +400,10 @@ class Component extends DCLogic {
 
       hasStreak: !!this._streakDef(), streakName: this._streakDef()?this._streakDef().name:'',
       streakDays:this._streak(), recordLabel:'Rekord '+this._record()+' Tage',
-      habitStats, weekData, monthData,
+      habitStats, weekData, monthData, calendarCells, monthLabel, yearMonths, yearLabel,
+      periodWoche:this.state.statPeriod==='woche', periodMonat:this.state.statPeriod==='monat', periodJahr:this.state.statPeriod==='jahr',
+      setPeriodWoche:()=>this.setState({statPeriod:'woche'}), setPeriodMonat:()=>this.setState({statPeriod:'monat'}), setPeriodJahr:()=>this.setState({statPeriod:'jahr'}),
+      periodWocheStyle: this._periodBtn(this.state.statPeriod==='woche'), periodMonatStyle: this._periodBtn(this.state.statPeriod==='monat'), periodJahrStyle: this._periodBtn(this.state.statPeriod==='jahr'),
 
       goHeute:()=>this.setState({view:'heute'}), goStats:()=>this.setState({view:'statistik'}),
       heuteTabStyle:view==='heute'?tabOn:tabOff, statsTabStyle:view==='statistik'?tabOn:tabOff,
