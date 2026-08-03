@@ -371,7 +371,7 @@ class Component extends DCLogic {
       let sum=0,cnt=0,metDays=0; last7.forEach(x=>{ const v=this._val(x.ds,def.id); sum+=v; if(v>0)cnt++; if(this._met(def,v))metDays++; });
       let value, unit;
       if(def.goalType==='done'){ value = metDays+'/7'; unit='erledigt'; }
-      else if(def.goalType==='atMost'){ value = metDays+'/7'; unit='Tage im Ziel'; }
+      else if(def.goalType==='atMost'){ if(def.trackStreak){ value=String(this._streak()); unit='Streak'; } else { value = metDays+'/7'; unit='Tage im Ziel'; } }
       else if(def.controlKind==='halfstep'){ value = this._de((cnt?sum/cnt:0),1); unit='Ø '+def.unit; }
       else { value = this._de(sum/7,1); unit='Ø '+def.unit+' / Tag'; }
       return { name:def.name, value, unit, accent:this._acc(def.hue), accentDark:this._dark(def.hue) };
