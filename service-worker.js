@@ -1,7 +1,7 @@
 /* Habit Tracker – Service Worker (liegt im Stammordner → Scope = gesamte App)
  * Version bei jeder Änderung hochzählen, damit alte Caches gelöscht werden.
  */
-const CACHE = 'habit-tracker-v2';
+const CACHE = 'habit-tracker-v3';
 const SHELL = [
   './',
   './index.html',
