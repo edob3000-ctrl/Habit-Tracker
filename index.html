@@ -256,7 +256,7 @@ class Component extends DCLogic {
   _val(ds,id){ const d=this._day(ds); return d[id]||0; }
   _update(id, fn){ this.setState(s=>{ const data={...s.data}; const day={...(data[s.today]||{})}; day[id]=fn(day[id]||0); data[s.today]=day; this._save(data); return {data}; }, ()=>this._pushDay()); }
   _met(def,val){ if(def.goalType==='atMost') return val<=def.goal; if(def.goalType==='done') return val>=1; return val>=def.goal; }
-  _dayMet(ds){ let m=0; this.state.defs.forEach(def=>{ if(this._met(def,this._val(ds,def.id))) m++; }); return m; }
+  _dayMet(ds){ const day=this.state.data[ds]; if(!day) return 0; let m=0; this.state.defs.forEach(def=>{ if(this._met(def,day[def.id]||0)) m++; }); return m; }
 
   _streakDef(){ return this.state.defs.find(d=>d.trackStreak); }
   _streak(){ const def=this._streakDef(); if(!def) return 0; let s=0; for(let i=0;i<3650;i++){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const day=this.state.data[ds]; if(day && this._met(def,day[def.id]||0)) s++; else break; } return s; }
