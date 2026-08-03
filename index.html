@@ -122,7 +122,7 @@ input{font-family:'IBM Plex Sans',sans-serif;}
           </div>
           <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">
             <sc-for list="{{ monthData }}" as="c" hint-placeholder-count="35">
-              <div style="aspect-ratio:1;border-radius:6px;{{ c.style }}"></div>
+              <div style="aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 10px/1 'IBM Plex Mono';{{ c.style }}">{{ c.scoreLabel }}</div>
             </sc-for>
           </div>
         </div>
@@ -259,7 +259,7 @@ class Component extends DCLogic {
   _dayMet(ds){ let m=0; this.state.defs.forEach(def=>{ if(this._met(def,this._val(ds,def.id))) m++; }); return m; }
 
   _streakDef(){ return this.state.defs.find(d=>d.trackStreak); }
-  _streak(){ const def=this._streakDef(); if(!def) return 0; let s=0; for(let i=0;i<500;i++){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const day=this.state.data[ds]; if(day && this._met(def,day[def.id]||0)) s++; else break; } return s; }
+  _streak(){ const def=this._streakDef(); if(!def) return 0; let s=0; for(let i=0;i<3650;i++){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const day=this.state.data[ds]; if(day && this._met(def,day[def.id]||0)) s++; else break; } return s; }
   _record(){ const def=this._streakDef(); if(!def) return 0; const keys=Object.keys(this.state.data).sort(); let best=0,cur=0,prev=null; for(const k of keys){ if(prev){ if(Math.round((new Date(k)-new Date(prev))/86400000)!==1) cur=0; } if(this._met(def,this.state.data[k][def.id]||0)){ cur++; if(cur>best)best=cur; } else cur=0; prev=k; } return best; }
 
   _de(n,dec){ return Number(n).toFixed(dec).replace('.',','); }
@@ -313,7 +313,7 @@ class Component extends DCLogic {
     const last7=[]; for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); last7.push({ds:this._ds(d),date:d}); }
     const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
     const weekData=last7.map(x=>{ const m=this._dayMet(x.ds); return { label:WD[x.date.getDay()], scoreLabel:String(m), style:this._cell(m,total,true) }; });
-    const monthData=[]; for(let i=34;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); monthData.push({ style:this._cell(this._dayMet(ds),total,false) }); }
+    const monthData=[]; for(let i=34;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const ds=this._ds(d); const m=this._dayMet(ds); monthData.push({ scoreLabel:String(m), style:this._cell(m,total,true) }); }
 
     const habitStats = defs.map(def=>{
       let sum=0,cnt=0,metDays=0; last7.forEach(x=>{ const v=this._val(x.ds,def.id); sum+=v; if(v>0)cnt++; if(this._met(def,v))metDays++; });
