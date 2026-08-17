@@ -253,13 +253,13 @@ class Component extends DCLogic {
     if(defs===null || (!initialized && !defs.length)) defs = this._defaultDefs();
     if(!defs) defs = [];
     if(!live && (!data || Object.keys(data).length===0)){ data=this._seed(defs); this._save(data); }
-    this._saveDefs(defs);
+    if(!live) this._saveDefs(defs);
     this.setState({ data, defs });
     if(live){
       Promise.all([window.HabitAPI.loadDefs(), window.HabitAPI.load()]).then(([dres,res])=>{
         const patch={};
         if(dres && dres.ok && dres.defs && dres.defs.length){ patch.defs=dres.defs; this._saveDefs(dres.defs); }
-        else if(dres && dres.ok && !initialized) { window.HabitAPI.saveDefs(defs); }
+        else if(dres && dres.ok && !initialized) { this._saveDefs(defs); window.HabitAPI.saveDefs(defs); }
         if(res && res.ok && res.days){ const d={...this.state.data}; res.days.forEach(r=>{ d[r.date]={...(d[r.date]||{}), ...r.values}; }); this._save(d); patch.data=d; }
         if(Object.keys(patch).length) this.setState(patch);
         if(window.SyncQueue) window.SyncQueue.flush();
