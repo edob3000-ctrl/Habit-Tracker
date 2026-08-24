@@ -1,14 +1,24 @@
-/* Habit Tracker – Client-Anbindung an Google Apps Script + PWA-Registrierung
+/* Habit Tracker – Client-Anbindung an Firebase Realtime Database + PWA-Registrierung
  *
  * Einbinden in index.html VOR support.js:
  *   <script src="app-sync.js"></script>
  *
+ * SETUP (einmalig):
+ *  1. https://console.firebase.google.com öffnen → "Projekt hinzufügen" (kostenlos).
+ *  2. Im Projekt: Build → Realtime Database → "Datenbank erstellen" → Startmodus "Testmodus" (offen, ok für privates Projekt).
+ *  3. Projekt-Einstellungen (Zahnrad) → "Meine Apps" → Web-App (</>) hinzufügen → Konfig-Objekt kopieren.
+ *  4. Das kopierte Objekt unten bei FIREBASE_CONFIG einsetzen.
+ *
  * Tageseintrag:  { date: "2026-07-22", values: { cig: 0, water: 5, training: 1, sleep: 7.5 } }
  */
 
-// ── 1. Backend-Anbindung ─────────────────────────────────────────────────────
-const API_URL = 'https://script.google.com/macros/s/AKfycbxCoPCpLjttgzT8LslHHqm4SGD81fldpFeDtVjdYPUdjLydeBDUeNosEWBEBI-ACcCYQw/exec';
-const API_TOKEN = 'habit123'; // muss mit SECRET in Code.gs übereinstimmen
+// ── 1. Firebase-Konfiguration (aus der Firebase-Konsole hier einfügen) ───────
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBzLkt-W3cRKgFXOss78ehUz690HVU9-u4",
+  authDomain: "habit-tracker-a79ca.firebaseapp.com",
+  databaseURL: "https://habit-tracker-a79ca-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "habit-tracker-a79ca"
+};
 
 // ── 2. Service Worker registrieren (Offline + Installierbarkeit) ─────────────
 if ('serviceWorker' in navigator) {
@@ -17,27 +27,51 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// ── 3. API ────────────────────────────────────────────────────────────────────
+// ── 3. Firebase SDK laden (compat-Build, kein Bundler nötig) ────────────────
+const _fbReady = new Promise((resolve) => {
+  const s1 = document.createElement('script');
+  s1.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js';
+  s1.onload = () => {
+    const s2 = document.createElement('script');
+    s2.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js';
+    s2.onload = () => {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      resolve(firebase.database());
+    };
+    document.head.appendChild(s2);
+  };
+  document.head.appendChild(s1);
+});
+
+// ── 4. API (gleiche Schnittstelle wie vorher, jetzt gegen Firebase) ─────────
 const HabitAPI = {
-  _get(params) {
-    const q = new URLSearchParams(Object.assign({ token: API_TOKEN }, params));
-    return fetch(`${API_URL}?${q.toString()}`).then((r) => r.json());
+  async save(day) {
+    const db = await _fbReady;
+    await db.ref('log/' + day.date).update(day.values);
+    return { ok: true };
   },
-  _post(payload) {
-    // text/plain vermeidet einen CORS-Preflight bei Apps Script
-    return fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ token: API_TOKEN }, payload))
-    }).then((r) => r.json());
+  async load(from, to) {
+    const db = await _fbReady;
+    const snap = await db.ref('log').get();
+    const all = snap.val() || {};
+    const days = Object.keys(all)
+      .filter((d) => (!from || d >= from) && (!to || d <= to))
+      .map((d) => ({ date: d, values: all[d] }));
+    return { ok: true, days };
   },
-  save(day) { return this._post({ action: 'save', day }); },
-  load(from, to) { const p = { action: 'load' }; if (from) p.from = from; if (to) p.to = to; return this._get(p); },
-  saveDefs(defs) { return this._post({ action: 'saveDefs', defs }); },
-  loadDefs() { return this._get({ action: 'loadDefs' }); }
+  async saveDefs(defs) {
+    const db = await _fbReady;
+    await db.ref('config/defs').set(defs);
+    return { ok: true };
+  },
+  async loadDefs() {
+    const db = await _fbReady;
+    const snap = await db.ref('config/defs').get();
+    return { ok: true, defs: snap.val() || [] };
+  }
 };
 
-// ── 4. Offline-Warteschlange: lokal ist die Wahrheit, Cloud ist Backup ─────────
+// ── 5. Offline-Warteschlange: lokal ist die Wahrheit, Cloud ist Backup ─────────
 const SyncQueue = {
   KEY: 'habit_sync_queue',
   _get() { try { return JSON.parse(localStorage.getItem(this.KEY)) || []; } catch { return []; } },
