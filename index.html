@@ -51,33 +51,34 @@ input{font-family:'IBM Plex Sans',sans-serif;}
           <button onClick="{{ toggleEdit }}" style="border:none;background:transparent;font:600 12px/1 'IBM Plex Sans';color:oklch(0.5 0.13 175);cursor:pointer;padding:4px;">{{ editLabel }}</button>
         </div>
 
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <sc-for list="{{ habits }}" as="item" hint-placeholder-count="4">
-          <div style="display:flex;align-items:center;gap:12px;background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:15px;padding:12px 14px;">
-            <span style="width:8px;height:36px;border-radius:4px;background:{{ item.accent }};flex-shrink:0;"></span>
-            <div style="flex:1;min-width:0;">
-              <div style="display:flex;align-items:center;gap:7px;"><span style="width:8px;height:8px;border-radius:50%;background:{{ item.metDotColor }};flex-shrink:0;"></span><span style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.38 0.02 255);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</span></div>
-              <div style="font:500 12px/1.3 'IBM Plex Mono';color:oklch(0.58 0.02 255);margin-top:4px;">{{ item.subLabel }}</div>
+          <div style="position:relative;display:flex;flex-direction:column;gap:10px;background:oklch(1 0 0);border:1px solid oklch(0.91 0.005 255);border-radius:15px;padding:12px;border-top:3px solid {{ item.accent }};">
+            <sc-if value="{{ editMode }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ item.remove }}" style="position:absolute;top:6px;right:6px;width:26px;height:26px;border:none;border-radius:50%;background:oklch(0.97 0.02 25);color:oklch(0.55 0.15 25);font:600 14px/1;cursor:pointer;">×</button>
+            </sc-if>
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;"><span style="width:7px;height:7px;border-radius:50%;background:{{ item.metDotColor }};flex-shrink:0;"></span><span style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.38 0.02 255);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.name }}</span></div>
+              <div style="font:500 11px/1.3 'IBM Plex Mono';color:oklch(0.58 0.02 255);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.subLabel }}</div>
             </div>
 
-            <sc-if value="{{ editMode }}" hint-placeholder-val="{{ true }}">
-              <button onClick="{{ item.remove }}" style="height:44px;padding:0 12px;border:1px solid oklch(0.88 0.03 25);border-radius:12px;background:oklch(0.97 0.02 25);color:oklch(0.55 0.15 25);font:600 12px/1;cursor:pointer;flex-shrink:0;">Entfernen</button>
-            </sc-if>
             <sc-if value="{{ item.showControls }}" hint-placeholder-val="{{ true }}">
               <sc-if value="{{ item.isCountReset }}" hint-placeholder-val="{{ true }}">
-                <div style="display:flex;gap:7px;flex-shrink:0;"><button onClick="{{ item.inc }}" style="{{ item.btnNeutral }}">+1</button><button onClick="{{ item.zero }}" style="{{ item.btnAccent }}">0</button></div>
+                <div style="display:flex;gap:7px;"><button onClick="{{ item.inc }}" style="{{ item.btnNeutral }}flex:1;width:auto;">+1</button><button onClick="{{ item.zero }}" style="{{ item.btnAccent }}flex:1;width:auto;">0</button></div>
               </sc-if>
               <sc-if value="{{ item.isPlusMinus }}" hint-placeholder-val="{{ true }}">
-                <div style="display:flex;gap:7px;flex-shrink:0;"><button onClick="{{ item.dec }}" style="{{ item.btnNeutral }}">−</button><button onClick="{{ item.inc }}" style="{{ item.btnAccent }}">+</button></div>
+                <div style="display:flex;gap:7px;"><button onClick="{{ item.dec }}" style="{{ item.btnNeutral }}flex:1;width:auto;">−</button><button onClick="{{ item.inc }}" style="{{ item.btnAccent }}flex:1;width:auto;">+</button></div>
               </sc-if>
               <sc-if value="{{ item.isHalfStep }}" hint-placeholder-val="{{ true }}">
-                <div style="display:flex;gap:7px;flex-shrink:0;"><button onClick="{{ item.dec }}" style="{{ item.btnNeutralSm }}">−0,5</button><button onClick="{{ item.inc }}" style="{{ item.btnAccentSm }}">+0,5</button></div>
+                <div style="display:flex;gap:7px;"><button onClick="{{ item.dec }}" style="{{ item.btnNeutralSm }}flex:1;width:auto;">−0,5</button><button onClick="{{ item.inc }}" style="{{ item.btnAccentSm }}flex:1;width:auto;">+0,5</button></div>
               </sc-if>
               <sc-if value="{{ item.isToggle }}" hint-placeholder-val="{{ true }}">
-                <button onClick="{{ item.toggle }}" style="{{ item.toggleBtnStyle }}">umschalten</button>
+                <button onClick="{{ item.toggle }}" style="{{ item.toggleBtnStyle }}width:100%;">umschalten</button>
               </sc-if>
             </sc-if>
           </div>
         </sc-for>
+        </div>
 
         <button onClick="{{ openForm }}" style="width:100%;height:52px;border:1.5px dashed oklch(0.82 0.01 255);border-radius:15px;background:transparent;color:oklch(0.5 0.02 255);font:600 14px/1 'IBM Plex Sans';cursor:pointer;">+ Gewohnheit hinzufügen</button>
       </div>
@@ -149,7 +150,7 @@ input{font-family:'IBM Plex Sans',sans-serif;}
           </div>
           <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">
             <sc-for list="{{ calendarCells }}" as="c" hint-placeholder-count="35">
-              <div style="aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 10px/1 'IBM Plex Mono';{{ c.style }}">{{ c.scoreLabel }}</div>
+              <div onClick="{{ c.onClick }}" style="aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 10px/1 'IBM Plex Mono';{{ c.style }}">{{ c.scoreLabel }}</div>
             </sc-for>
           </div>
         </div>
@@ -223,6 +224,25 @@ input{font-family:'IBM Plex Sans',sans-serif;}
     </div>
   </sc-if>
 
+  <sc-if value="{{ dayDetail }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:oklch(0.2 0.02 255 / .45);display:flex;flex-direction:column;justify-content:flex-end;z-index:10;">
+      <div onClick="{{ closeDayDetail }}" style="flex:1;"></div>
+      <div style="background:oklch(0.99 0.003 250);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:80%;overflow-y:auto;box-shadow:0 -12px 40px oklch(0.2 0.02 255 / .2);">
+        <div style="width:40px;height:4px;border-radius:2px;background:oklch(0.88 0.01 255);margin:0 auto 16px;"></div>
+        <div style="font:600 16px/1.3 'IBM Plex Sans';color:oklch(0.3 0.02 255);margin-bottom:16px;text-transform:capitalize;">{{ dayDetailLabel }}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <sc-for list="{{ dayDetailRows }}" as="r" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-radius:12px;background:oklch(0.97 0.005 255);">
+              <div style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:3px;background:{{ r.accent }};"></span><span style="font:600 13px/1 'IBM Plex Sans';color:oklch(0.35 0.02 255);">{{ r.name }}</span></div>
+              <span style="font:600 13px/1 'IBM Plex Mono';color:{{ r.metColor }};">{{ r.valueLabel }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <button onClick="{{ closeDayDetail }}" style="width:100%;height:48px;margin-top:18px;border:1.5px solid oklch(0.88 0.01 255);border-radius:13px;background:#fff;color:oklch(0.45 0.02 255);font:600 14px/1;cursor:pointer;">Schließen</button>
+      </div>
+    </div>
+  </sc-if>
+
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:360,&quot;height&quot;:800},&quot;waterGoal&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:8,&quot;min&quot;:4,&quot;max&quot;:12,&quot;unit&quot;:&quot;Gläser&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ziele&quot;},&quot;sleepTarget&quot;:{&quot;editor&quot;:&quot;float&quot;,&quot;default&quot;:7.5,&quot;min&quot;:5,&quot;max&quot;:10,&quot;step&quot;:0.5,&quot;unit&quot;:&quot;h&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ziele&quot;},&quot;storageKey&quot;:{&quot;editor&quot;:null,&quot;default&quot;:&quot;habitdata_v1&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
@@ -231,7 +251,7 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       view:'heute', data:{}, defs:[], today:this._ds(),
-      editMode:false, formOpen:false, statPeriod:'woche', monthOffset:0,
+      editMode:false, formOpen:false, statPeriod:'woche', monthOffset:0, dayDetail:null,
       fName:'', fKind:'atLeast', fGoal:'8', fUnit:'', fHue:240, fStreak:false
     };
   }
@@ -366,7 +386,7 @@ class Component extends DCLogic {
     const first=new Date(vy,vMoIdx,1); const startOffset=(first.getDay()+6)%7;
     const daysInMonth=new Date(vy,vMoIdx+1,0).getDate();
     const calendarCells=[]; for(let i=0;i<startOffset;i++) calendarCells.push({scoreLabel:'',style:'background:transparent;'});
-    for(let d=1;d<=daysInMonth;d++){ const dt=new Date(vy,vMoIdx,d); const ds=this._ds(dt); const m=(dt>now)?null:this._dayMet(ds); calendarCells.push(m==null?{scoreLabel:'',style:'background:oklch(0.97 0.005 255);'}:{ scoreLabel:String(m), style:this._cell(m,total,true) }); }
+    for(let d=1;d<=daysInMonth;d++){ const dt=new Date(vy,vMoIdx,d); const ds=this._ds(dt); const future=dt>now; const m=future?null:this._dayMet(ds); calendarCells.push(m==null?{scoreLabel:'',style:'background:oklch(0.97 0.005 255);',onClick:null}:{ scoreLabel:String(m), style:this._cell(m,total,true)+'cursor:pointer;', onClick:()=>this.setState({dayDetail:ds}) }); }
     const monthLabel=viewDate.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
     const weekdayLabels=['Mo','Di','Mi','Do','Fr','Sa','So'];
 
@@ -379,11 +399,14 @@ class Component extends DCLogic {
     }
     const yearLabel=String(y);
 
+    const dayDetailRows = this.state.dayDetail ? defs.map(def=>{ const v=this._val(this.state.dayDetail,def.id); const met=this._met(def,v); return { name:def.name, accent:this._acc(def.hue), valueLabel: def.controlKind==='halfstep'?this._de(v,1)+' '+def.unit:(def.goalType==='done'?(met?'erledigt':'nicht erledigt'):v+' '+def.unit), met, metColor: met?this._dark(def.hue):'oklch(0.55 0.02 255)' }; }) : [];
+    const dayDetailLabel = this.state.dayDetail ? new Date(this.state.dayDetail).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) : '';
+
     const habitStats = defs.map(def=>{
       let sum=0,cnt=0,metDays=0; last7.forEach(x=>{ const v=this._val(x.ds,def.id); sum+=v; if(v>0)cnt++; if(this._met(def,v))metDays++; });
       let value, unit;
       if(def.goalType==='done'){ value = metDays+'/7'; unit='erledigt'; }
-      else if(def.goalType==='atMost'){ if(def.trackStreak){ value=String(this._streak()); unit='Streak'; } else { value = metDays+'/7'; unit='Tage im Ziel'; } }
+      else if(def.goalType==='atMost'){ value = this._de(sum/7,1); unit='Ø '+def.unit+' / Tag'; }
       else if(def.controlKind==='halfstep'){ value = this._de((cnt?sum/cnt:0),1); unit='Ø '+def.unit; }
       else { value = this._de(sum/7,1); unit='Ø '+def.unit+' / Tag'; }
       return { name:def.name, value, unit, accent:this._acc(def.hue), accentDark:this._dark(def.hue) };
@@ -413,6 +436,8 @@ class Component extends DCLogic {
       hasStreak: !!this._streakDef(), streakName: this._streakDef()?this._streakDef().name:'',
       streakDays:this._streak(), recordLabel:'Rekord '+this._record()+' Tage',
       habitStats, weekData, monthData, calendarCells, monthLabel, weekdayLabels, yearMonths, yearLabel,
+      dayDetail:this.state.dayDetail, dayDetailRows, dayDetailLabel,
+      closeDayDetail:()=>this.setState({dayDetail:null}),
       prevMonth:()=>this.setState(s=>({monthOffset:s.monthOffset-1})),
       nextMonth:()=>this.setState(s=>({monthOffset:Math.min(0,s.monthOffset+1)})),
       nextMonthDisabled:this.state.monthOffset>=0,
