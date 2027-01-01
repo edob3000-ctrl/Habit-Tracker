@@ -116,13 +116,14 @@ select.inp{padding:9px 10px;font-size:.95rem;}
 .inmode{display:flex;gap:4px;margin-bottom:10px;}
 .inmode button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid #1a1a44;background:#06061a;color:#6060a8;font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer;}
 .inmode button.sel{background:#071407;border-color:#3dff6eaa;color:#3dff6e;}
+.undo-visit{margin-top:10px;}
 .undo-info{display:none;}
 .undo-pad .btn{margin-top:10px;}
 .ai-wait{display:none;}
 /* Querformat (Tablet, PC): Spielstand links, Eingabe groß rechts */
 @media (orientation:landscape) and (min-width:720px) and (min-height:440px){
   .app.game{display:grid;grid-template-columns:minmax(290px,36%) 1fr;grid-template-rows:auto auto auto 1fr;
-    grid-template-areas:"top pad" "info pad" "cam pad" ". pad";column-gap:14px;row-gap:10px;align-items:start;
+    grid-template-areas:"top pad" "info pad" "cam pad" "undo pad";column-gap:14px;row-gap:10px;align-items:start;
     padding:10px 12px;max-width:1500px;margin:0 auto;min-height:100vh;min-height:100dvh;}
   .app.game #top{grid-area:top;max-width:none;}
   .app.game #camDock{grid-area:cam;max-width:none;margin:0;}
@@ -130,6 +131,7 @@ select.inp{padding:9px 10px;font-size:.95rem;}
   .app.game .in-info{grid-area:info;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:14px;}
   .app.game .in-pad{grid-area:pad;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:8px;
     position:sticky;top:10px;height:calc(100vh - 20px);height:calc(100dvh - 20px);display:flex;flex-direction:column;min-height:0;}
+  .app.game .undo-visit{grid-area:undo;align-self:end;margin:0;}
   .app.game .undo-info{display:block;}
   .app.game .undo-pad{display:none;}
   .app.game .in-info .slots{margin-bottom:10px;}
@@ -349,7 +351,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const LEG_OPTIONS=[{label:"1 Leg",value:1},{label:"Best of 3",value:2},{label:"Best of 5",value:3},{label:"Best of 7",value:4}];
 const S={screen:"home",players:[],turn:0,darts:[],modifier:"S",editIdx:-1,winner:null,legWinner:null,
   legGoal:1,currentLeg:1,legStarter:0,names:["Spieler 1","Spieler 2"],withAI:false,menu:false,settings:false,
-  pending:null,toast:"",gid:0,camMsg:"",camDevices:[],
+  pending:null,toast:"",gid:0,hist:[],camMsg:"",camDevices:[],
   opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:"",input:"keys"},store.get("dart501opt",{})),
   calib:store.get("dart501calib",null)};
 const saveOpt=()=>store.set("dart501opt",S.opt);
@@ -390,7 +392,7 @@ function announceTurn(){
 function startGame(){
   const ps=S.names.map((n,i)=>mkPlayer("p"+i,n.trim()||("Spieler "+(i+1))));
   if(S.withAI)ps.push(mkPlayer("ai","KI",true));
-  S.gid++;S.players=ps;S.turn=0;S.darts=[];S.currentLeg=1;S.legStarter=0;S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
+  S.gid++;S.hist=[];S.players=ps;S.turn=0;S.darts=[];S.currentLeg=1;S.legStarter=0;S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{});}catch(e){}
   if(S.opt.cam)cam.start();
   speak("Game on!",false,true);render();maybeAI();
@@ -423,6 +425,8 @@ function commit(){
   const cp=S.players[S.turn];if(!cp)return;
   const ev=evaluate(cp.score,S.darts);if(ev.status==="open")return;
   const thrown=S.darts.slice(0,ev.used),next=(S.turn+1)%S.players.length;
+  S.hist.push({players:JSON.parse(JSON.stringify(S.players)),turn:S.turn,currentLeg:S.currentLeg,legStarter:S.legStarter,darts:thrown.map(d=>Object.assign({},d)),ai:cp.isAI});
+  if(S.hist.length>40)S.hist.shift();
   cp.dartsThrown+=thrown.length;cp.legDartsThrown+=thrown.length;cp.triplesThrown+=thrown.filter(d=>d.mod==="T").length;
   S.darts=[];S.editIdx=-1;S.modifier="S";cam.waitClear();
   if(ev.status==="bust"){
@@ -433,6 +437,18 @@ function commit(){
     sayScore(ev.sum);S.turn=next;
   }
   announceTurn();render();maybeAI();
+}
+const canUndoVisit=()=>S.hist.some(h=>!h.ai);
+/* Letzte verbuchte Aufnahme eines menschlichen Spielers wieder öffnen (KI-Würfe danach werden mit zurückgenommen) */
+function undoVisit(){
+  let i=S.hist.length-1;while(i>=0&&S.hist[i].ai)i--;
+  if(i<0)return;
+  const h=S.hist[i];S.hist.length=i;
+  clearPending();S.gid++;S.aiBusy=false;
+  try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}
+  S.players=h.players;S.turn=h.turn;S.currentLeg=h.currentLeg;S.legStarter=h.legStarter;S.darts=h.darts;
+  S.winner=null;S.legWinner=null;S.screen="game";S.editIdx=-1;S.menu=false;
+  startPending(false);render();
 }
 function legWin(idx){
   const w=S.players[idx];w.legs++;
@@ -657,7 +673,7 @@ function render(){
     top.innerHTML='<div class="card" style="margin-top:16px"><div class="trophy">🏆</div><div class="sec" style="text-align:center">MATCH GEWINNER</div><div class="wname">'+esc(w.name)+'</div><hr class="divider"><div class="sec">SPIELSTATISTIK</div>'
       +'<table class="sum"><thead><tr><th>SPIELER</th><th class="r">LEGS</th><th class="r">WÜRFE</th><th class="r">⌀</th><th class="r">TRIPLE</th></tr></thead><tbody>'
       +S.players.slice().sort((a,b)=>b.legs-a.legs||a.dartsThrown-b.dartsThrown).map(p=>'<tr class="'+(p.id===w.id?"win":"")+'"><td><b>'+(p.id===w.id?"🏆 ":"")+esc(p.name)+'</b></td><td class="r">'+p.legs+'</td><td class="r">'+p.dartsThrown+'</td><td class="r" style="color:#3dff6e">'+matchAvg(p)+'</td><td class="r" style="color:#ff7a3d">'+p.triplesThrown+'</td></tr>').join("")
-      +'</tbody></table><hr class="divider"><button class="btn btn-g" data-a="home">NEUES SPIEL</button></div>';
+      +'</tbody></table><hr class="divider"><button class="btn btn-g mb8" data-a="home">NEUES SPIEL</button>'+(canUndoVisit()?'<button class="btn btn-ghost btn-sm" data-a="undoVisit">⟲ Letzte Aufnahme zurücknehmen</button>':"")+'</div>';
   }else if(S.screen==="game"){renderGame(top,bot);}
   renderOvl();
 }
@@ -717,13 +733,15 @@ function renderGame(top,bot){
     }
     h+='<div class="undo-pad">'+undoBtn+'</div>';
   }
-  bot.innerHTML=h+'</div></div>';
+  h+='</div>';
+  if(!cp.isAI&&canUndoVisit()&&!S.pending)h+='<div class="undo-visit"><button class="btn btn-ghost btn-sm" data-a="undoVisit">⟲ Letzte Aufnahme zurücknehmen</button></div>';
+  bot.innerHTML=h+'</div>';
 }
 function renderOvl(){
   let h=S.toast?'<div class="toast">'+S.toast+'</div>':"";
   if(S.legWinner){const L=S.legWinner;
     h+='<div class="overlay"><div class="card" style="max-width:340px;text-align:center;border-color:#3dff6e66"><div style="font-size:2.6rem">🎯</div><div class="sec">LEG '+L.leg+' GEWONNEN</div><div class="wname" style="font-size:2rem">'+esc(L.name)+'</div><div style="color:#7070b0;margin-bottom:12px">'+L.legs+' / '+S.legGoal+' Legs</div>'
-      +'<div style="display:flex;justify-content:center;gap:16px;margin-bottom:18px">'+L.stats.map(s=>'<div><div style="font-size:.8rem;color:#7070b0">'+esc(s.name)+'</div><div class="mono" style="color:#3dff6e">⌀'+s.avg+'</div><div class="mono" style="color:#7070b0;font-size:.82rem">'+s.darts+'🎯</div></div>').join("")+'</div><button class="btn btn-g" data-a="nextLeg">NÄCHSTES LEG →</button></div></div>';}
+      +'<div style="display:flex;justify-content:center;gap:16px;margin-bottom:18px">'+L.stats.map(s=>'<div><div style="font-size:.8rem;color:#7070b0">'+esc(s.name)+'</div><div class="mono" style="color:#3dff6e">⌀'+s.avg+'</div><div class="mono" style="color:#7070b0;font-size:.82rem">'+s.darts+'🎯</div></div>').join("")+'</div><button class="btn btn-g mb8" data-a="nextLeg">NÄCHSTES LEG →</button><button class="btn btn-ghost btn-sm" data-a="undoVisit">⟲ Letzte Aufnahme zurücknehmen</button></div></div>';}
   if(S.menu)h+='<div class="overlay"><div class="card" style="max-width:300px;text-align:center"><div style="font-size:1.2rem;font-weight:700;margin-bottom:14px">Menü</div><button class="btn btn-ghost mb8" data-a="settings">⚙  Einstellungen</button><button class="btn btn-red mb8" data-a="home">Spiel beenden</button><button class="btn btn-g" data-a="closeMenu">Weiterspielen</button></div></div>';
   if(S.settings){
     h+='<div class="overlay"><div class="card" style="max-width:420px"><div style="font-size:1.2rem;font-weight:700;margin-bottom:6px">Einstellungen</div>'
@@ -774,6 +792,7 @@ document.addEventListener("click",async e=>{
     case"miss":inputDart(mkDart(0,"S"),false);return;
     case"bd":inputDart(mkDart(+v,el.dataset.m),false);return;
     case"inmode":S.opt.input=v;saveOpt();break;
+    case"undoVisit":undoVisit();return;
     case"undo":clearPending();S.darts.pop();S.editIdx=-1;break;
     case"slot":{const i=+v;if(S.players[S.turn].isAI||i>=S.darts.length)return;
       if(S.pending&&S.pending.auto){clearInterval(S.pending.t);S.pending.auto=false;}
