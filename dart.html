@@ -407,7 +407,7 @@ const TR_LIST=[
   ["atc","Around the Clock","Felder 1 bis 20 und Bull der Reihe nach treffen. Gezählt werden die benötigten Darts."],
   ["bob","Bob's 27","Doppel-Training: Start mit 27 Punkten, je 3 Darts auf D1 bis Bull. Treffer bringen den Doppelwert, eine Runde ohne Treffer kostet ihn. Bei 0 oder weniger ist Schluss."],
   ["c121","121","Checkout ab 121 mit 9 Darts (Doppel raus). Geschafft: nächstes Ziel +1. Verfehlt: −1, nie unter 121."],
-  ["co","Checkout-Training","Zufällige Finishes aus einem Bereich. Am Ende zählt die Checkout-Quote."],
+  ["co","Checkout-Training","Zufällige Finishes aus einem Bereich, für alle Spieler dieselben Zahlen. Am Ende zählt die Checkout-Quote."],
   ["score","Scoring","Nur punkten: Average sowie Anzahl 100+, 140+ und 180."],
   ["shang","Shanghai","Runde 1 auf die 1, Runde 2 auf die 2 usw. Nur das Rundenfeld zählt. Single, Doppel und Triple in einer Runde gewinnen sofort."]];
 const evalNow=(cp,darts)=>S.mode==="501"?evaluate(cp.score,darts):TR[S.mode].evaluate(cp,darts);
@@ -425,7 +425,7 @@ const CO={ /* gemeinsame Logik für Checkout-Training und 121 */
   next(p,ok){
     const t=p.t;t.round++;if(t.round>=t.rounds){t.done=true;return;}
     if(t.ladder){let x=t.target+(ok?1:-1);while(IMPOSSIBLE.includes(x))x+=ok?1:-1;t.target=clamp(x,121,170);}
-    else t.target=this.rnd(t);
+    else t.target=t.seq?t.seq[t.round]:this.rnd(t);
     t.rem=t.target;t.visits=t.per/3;
   },
   big(p,ev){return p.t.rem-(ev&&ev.status!=="bust"?ev.sum:0);},
@@ -474,7 +474,9 @@ const TR={
   }),
   co:Object.assign({},CO,{
     title(){return "Checkout "+S.tro.coRange+" · "+S.tro.coDarts+" Darts";},key(){return "co"+S.tro.coRange+"/"+S.tro.coDarts;},
-    init(p){const r=S.tro.coRange.split("-").map(Number),o={ladder:false,range:r,per:S.tro.coDarts,rounds:S.tro.coRounds};o.target=CO.rnd(o);CO.setup(p,o);},
+    /* Alle Spieler bekommen dieselbe Zahlenfolge */
+    prepare(){const o={range:S.tro.coRange.split("-").map(Number)};S.trSeq=Array.from({length:S.tro.coRounds},()=>CO.rnd(o));},
+    init(p){const r=S.tro.coRange.split("-").map(Number),o={ladder:false,range:r,per:S.tro.coDarts,rounds:S.tro.coRounds,seq:S.trSeq.slice()};o.target=o.seq[0];CO.setup(p,o);},
     result(p){const t=p.t;return{main:t.hits+"/"+t.rounds+" ("+Math.round(100*t.hits/t.rounds)+" %)",val:t.hits,lower:false,cols:[["⌀ Darts je Finish",t.hits?(t.hitDarts/t.hits).toFixed(1):"–"]]};}
   }),
   score:{
@@ -506,7 +508,7 @@ const TR={
 };
 function startTraining(){
   S.mode=S.trSel;const G=TR[S.mode];
-  const ps=S.names.map((n,i)=>mkPlayer("p"+i,n.trim()||("Spieler "+(i+1))));ps.forEach(p=>G.init(p));
+  const ps=S.names.map((n,i)=>mkPlayer("p"+i,n.trim()||("Spieler "+(i+1))));if(G.prepare)G.prepare();ps.forEach(p=>G.init(p));
   S.gid++;S.hist=[];S.players=ps;S.turn=0;S.darts=[];S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{});}catch(e){}
   if(S.opt.cam)cam.start();
