@@ -362,7 +362,7 @@ const LEG_OPTIONS=[{label:"1 Leg",value:1},{label:"Best of 3",value:2},{label:"B
 const S={screen:"home",players:[],turn:0,darts:[],modifier:"S",editIdx:-1,winner:null,legWinner:null,
   legGoal:1,currentLeg:1,legStarter:0,names:["Stephan","Nathalie"],withAI:false,menu:false,settings:false,
   pending:null,toast:"",gid:0,hist:[],camMsg:"",camDevices:[],
-  opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:"",input:"keys"},store.get("dart501opt",{})),
+  opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:"",input:"keys",voiceName:"",pitch:.6},store.get("dart501opt",{})),
   calib:store.get("dart501calib",null)};
 const saveOpt=()=>store.set("dart501opt",S.opt);
 const mkPlayer=(id,name,isAI)=>({id,name,isAI:!!isAI,score:501,history:[],legs:0,dartsThrown:0,triplesThrown:0,legDartsThrown:0,legPointsScored:0,totalPointsScored:0});
@@ -375,6 +375,7 @@ try{if(window.claude&&window.claude.use)window.claude.use("tts").then(t=>{claude
 /* Ansagen auf Englisch im Stil eines Dart-Callers: tiefe britische Stimme, ruhig, 180 gedehnt */
 function callerVoice(){
   const vs=speechSynthesis.getVoices();
+  if(S.opt.voiceName){const f=vs.find(v=>v.name===S.opt.voiceName);if(f)return f;}
   const pick=[/UK English Male/i,/\b(Daniel|Arthur|Oliver|George|Ryan|Thomas)\b/i,/en[-_]GB.*male/i,/male.*en[-_]GB/i];
   for(const re of pick){const v=vs.find(v=>re.test(v.name+" "+v.lang)&&/^en/i.test(v.lang||"en"));if(v)return v;}
   return vs.find(v=>/^en[-_]GB/i.test(v.lang||""))||vs.find(v=>/^en/i.test(v.lang||""))||null;
@@ -383,7 +384,7 @@ function speak(text,force,big){
   if(!S.opt.voice&&!force)return;
   try{
     if("speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined"){
-      const u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.volume=S.opt.vol;u.pitch=big?.6:.75;u.rate=big?.7:.9;
+      const u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.volume=S.opt.vol;u.pitch=(S.opt.pitch||.6)*(big?.85:1);u.rate=big?.7:.9;
       const v=callerVoice();if(v){u.voice=v;u.lang=v.lang;}
       speechSynthesis.speak(u);
     }else if(claudeTts){claudeTts.speak(text,{language:"en",voice:"rounded",rate:big?.8:.95}).catch(()=>{});}
@@ -762,6 +763,8 @@ function renderOvl(){
       +'<div class="set-row"><div>Ansagen (englisch)<small>Caller-Stil: Score, Bust, Game Shot</small></div>'+sw("voice")+'</div>'
       +'<div class="set-row"><div>Checkout-Weg ansagen<small>z. B. „You require 96. Treble 20, double 18“</small></div>'+sw("sayCheckout")+'</div>'
       +'<div class="set-row"><div>Lautstärke</div><input type="range" min="0" max="1" step="0.1" value="'+S.opt.vol+'" data-i="vol" aria-label="Lautstärke"></div>'
+      +'<div class="set-row"><div>Stimme<small>männliche Stimme wählen, falls vorhanden</small></div><select class="inp" style="width:190px" data-i="voiceName" aria-label="Stimme"><option value="">Automatisch</option>'+(("speechSynthesis" in window)?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang||"")).map(v=>'<option value="'+esc(v.name)+'"'+(v.name===S.opt.voiceName?" selected":"")+'>'+esc(v.name+" ("+v.lang+")")+'</option>').join(""):"")+'</select></div>'
+      +'<div class="set-row"><div>Tonhöhe<small>links tiefer</small></div><input type="range" min="0.1" max="1.2" step="0.05" value="'+(S.opt.pitch||.6)+'" data-i="pitch" aria-label="Tonhöhe"></div>'
       +'<button class="btn btn-ghost btn-sm" style="margin-top:10px" data-a="testVoice">🔊 Stimme testen</button>'
       +'<div class="sec" style="margin-top:18px">Kamera-Zählung</div>'
       +'<div class="set-row"><div>Automatisch zählen<small>Kamera fest aufs Board richten, dann kalibrieren</small></div>'+sw("cam")+'</div>'
@@ -826,9 +829,12 @@ document.addEventListener("input",e=>{
   if(k==="name")S.names[+el.dataset.v]=el.value;
   else if(k==="vol"){S.opt.vol=+el.value;saveOpt();}
   else if(k==="sens"){S.opt.sens=+el.value;saveOpt();}
+  else if(k==="voiceName"){S.opt.voiceName=el.value;saveOpt();}
+  else if(k==="pitch"){S.opt.pitch=+el.value;saveOpt();}
   else if(k==="camId"){S.opt.camId=el.value;saveOpt();if(cam.on){cam.stop();cam.start();}}
 });
 S.opt.cam=false; /* Kamera wird pro Sitzung bewusst eingeschaltet */
+try{speechSynthesis.onvoiceschanged=()=>{if(S.settings)renderOvl();};}catch(e){}
 render();
 </script>
 </body>
