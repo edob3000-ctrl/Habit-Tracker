@@ -634,7 +634,7 @@ function boardSvg(lock){
   const pt=(r,a)=>(r*Math.sin(a)).toFixed(1)+" "+(-r*Math.cos(a)).toFixed(1);
   const seg=(r0,r1,a0,a1)=>"M"+pt(r1,a0)+" A"+r1+" "+r1+" 0 0 1 "+pt(r1,a1)+" L"+pt(r0,a1)+" A"+r0+" "+r0+" 0 0 0 "+pt(r0,a0)+"Z";
   const p=(d,fill,n,m,lbl)=>'<path class="bs" d="'+d+'" fill="'+fill+'" data-a="bd" data-v="'+n+'" data-m="'+m+'" aria-label="'+lbl+'"/>';
-  let h='<svg class="board'+(lock?" lock":"")+'" viewBox="-232 -232 464 464" role="group" aria-label="Dartscheibe"><circle r="231" fill="#0a0a18"/>';
+  let h='<svg class="board'+(lock?" lock":"")+'" viewBox="-232 -232 464 464" role="group" aria-label="Dartscheibe"><circle class="bs" r="231" fill="#0a0a18" data-a="miss" aria-label="Miss"/>';
   ORDER.forEach((n,k)=>{
     const a0=(k*18-9)*Math.PI/180,a1=(k*18+9)*Math.PI/180,dark=k%2===0,si=dark?"#1b1b38":"#e6dcb4",ri=dark?"#e0334f":"#1fae55";
     h+=p(seg(R[1],R[2],a0,a1),si,n,"S",n)+p(seg(R[2],R[3],a0,a1),ri,n,"T","Triple "+n)
@@ -674,7 +674,7 @@ function renderGame(top,bot){
     const brd=S.opt.input==="board";
     h+='<div class="inmode"><button class="'+(brd?"":"sel")+'" data-a="inmode" data-v="keys">Tasten</button><button class="'+(brd?"sel":"")+'" data-a="inmode" data-v="board">Scheibe</button></div>';
     if(brd){
-      h+=boardSvg(lock)+'<div style="text-align:center;color:#6a6aa5;font-size:.8rem;margin-bottom:8px">Innerer Farbring = Triple · äußerer Farbring = Doppel</div>'
+      h+=boardSvg(lock)+'<div style="text-align:center;color:#6a6aa5;font-size:.8rem;margin-bottom:8px">Innerer Farbring = Triple · äußerer Farbring = Doppel · schwarzer Rand = daneben</div>'
         +'<button class="sk sk-ms" style="width:100%" data-a="miss"'+(lock?" disabled":"")+'>Miss (daneben)</button>';
     }else{
       const m=S.modifier;
