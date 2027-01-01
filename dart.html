@@ -116,6 +116,37 @@ select.inp{padding:9px 10px;font-size:.95rem;}
 .inmode{display:flex;gap:4px;margin-bottom:10px;}
 .inmode button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid #1a1a44;background:#06061a;color:#6060a8;font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer;}
 .inmode button.sel{background:#071407;border-color:#3dff6eaa;color:#3dff6e;}
+.undo-info{display:none;}
+.undo-pad .btn{margin-top:10px;}
+.ai-wait{display:none;}
+/* Querformat (Tablet, PC): Spielstand links, Eingabe groß rechts */
+@media (orientation:landscape) and (min-width:720px) and (min-height:440px){
+  .app.game{display:grid;grid-template-columns:minmax(290px,36%) 1fr;grid-template-rows:auto auto auto 1fr;
+    grid-template-areas:"top pad" "info pad" "cam pad" ". pad";column-gap:14px;row-gap:10px;align-items:start;
+    padding:10px 12px;max-width:1500px;margin:0 auto;min-height:100vh;min-height:100dvh;}
+  .app.game #top{grid-area:top;max-width:none;}
+  .app.game #camDock{grid-area:cam;max-width:none;margin:0;}
+  .app.game #bottom,.app.game .incard{display:contents;}
+  .app.game .in-info{grid-area:info;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:14px;}
+  .app.game .in-pad{grid-area:pad;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:14px;
+    position:sticky;top:10px;height:calc(100vh - 20px);height:calc(100dvh - 20px);display:flex;flex-direction:column;min-height:0;}
+  .app.game .undo-info{display:block;}
+  .app.game .undo-pad{display:none;}
+  .app.game .in-info .slots{margin-bottom:10px;}
+  .app.game .in-info .hint{margin-bottom:10px;font-size:1rem;}
+  .app.game .pscore{font-size:2.5rem;}
+  .app.game .pname{font-size:1.2rem;}
+  .app.game .slot{min-height:64px;}
+  .app.game .inmode{flex:0 0 auto;}
+  .app.game .board{flex:1 1 auto;min-height:0;width:100%;max-width:none;height:100%;margin:0 auto 6px;}
+  .app.game .mods{flex:0 0 auto;}
+  .app.game .mod{padding:14px 4px;font-size:1.2rem;}
+  .app.game .ngrid{flex:1 1 auto;min-height:0;grid-auto-rows:1fr;gap:8px;margin-bottom:8px;}
+  .app.game .nk{font-size:clamp(1.4rem,4.5vh,2.4rem);padding:0;}
+  .app.game .srow{flex:0 0 auto;gap:8px;}
+  .app.game .sk{padding:clamp(12px,2.6vh,22px) 4px;font-size:1.1rem;}
+  .app.game .ai-wait{display:flex;flex:1;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:#aa55ff;}
+}
 .mb8{margin-bottom:8px;}.mb12{margin-bottom:12px;}
 </style>
 </head>
@@ -607,6 +638,7 @@ function sw(key){return '<button class="sw'+(S.opt[key]?" on":"")+'" data-a="opt
 function render(){
   const top=$("top"),bot=$("bottom"),dock=$("camDock");
   dock.hidden=!(S.screen==="game"&&cam.on);
+  document.querySelector(".app").classList.toggle("game",S.screen==="game");
   if(S.screen==="home"){
     bot.innerHTML="";
     top.innerHTML='<div class="center"><div style="text-align:center"><div style="font-size:4rem;line-height:1">🎯</div><div class="logo">DART 501</div><div class="sub">DOPPEL RAUS</div></div>'
@@ -658,7 +690,7 @@ function renderGame(top,bot){
       +'<div style="text-align:right"><div class="pscore">'+(i===S.turn?(ev.status==="bust"?p.score:liveRem):p.score)+'</div></div></div>').join("");
   const hintR=ev.status==="open"?CHECKOUTS[liveRem]:null,showHint=hintR&&hintR.split(" ").length<=3-S.darts.length;
   const lock=cp.isAI||(S.pending&&S.editIdx<0);
-  let h='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-weight:700">'+esc(cp.name)+(cp.isAI?" wirft …":"")+'</div><div class="mono" style="font-size:.8rem;color:#6a6aa5">'+(S.editIdx>=0?"PFEIL "+(S.editIdx+1)+" ÄNDERN":"PFEIL "+Math.min(3,S.darts.length+1)+"/3")+'</div></div><div class="slots">';
+  let h='<div class="card incard"><div class="in-info"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-weight:700">'+esc(cp.name)+(cp.isAI?" wirft …":"")+'</div><div class="mono" style="font-size:.8rem;color:#6a6aa5">'+(S.editIdx>=0?"PFEIL "+(S.editIdx+1)+" ÄNDERN":"PFEIL "+Math.min(3,S.darts.length+1)+"/3")+'</div></div><div class="slots">';
   for(let i=0;i<3;i++){const d=S.darts[i];let c="slot";
     if(d){c+=" filled";if(d.mod==="T")c+=" is-t";else if(d.value===0)c+=" is-ms";}else if(i===S.darts.length)c+=" curr";
     if(i===S.editIdx)c+=" edit";
@@ -670,6 +702,9 @@ function renderGame(top,bot){
       +(S.pending.auto?"":'<div style="text-align:center;color:#6a6aa5;font-size:.85rem;margin-top:6px">Pfeil antippen, dann richtigen Wert wählen.</div>')+'</div>';
   }
   if(showHint)h+='<div class="hint'+(liveRem<=40?" g":"")+'">💡 '+liveRem+' → '+hintR+'</div>';
+  const undoBtn=(!cp.isAI&&S.darts.length)?'<button class="btn btn-ghost btn-sm" data-a="undo">↩ Letzten Pfeil rückgängig</button>':"";
+  h+='<div class="undo-info">'+undoBtn+'</div></div><div class="in-pad">';
+  if(cp.isAI)h+='<div class="ai-wait">🎯 '+esc(cp.name)+' wirft …</div>';
   if(!cp.isAI){
     const brd=S.opt.input==="board";
     h+='<div class="inmode"><button class="'+(brd?"":"sel")+'" data-a="inmode" data-v="keys">Tasten</button><button class="'+(brd?"sel":"")+'" data-a="inmode" data-v="board">Scheibe</button></div>';
@@ -682,9 +717,9 @@ function renderGame(top,bot){
       for(let n=1;n<=20;n++)h+='<button class="nk'+(m==="D"?" is-d":m==="T"?" is-t":"")+'" data-a="num" data-v="'+n+'"'+(lock?" disabled":"")+'>'+n+'</button>';
       h+='</div><div class="srow"><button class="sk sk-b1" data-a="bull" data-v="S"'+(lock?" disabled":"")+'>Bull 25</button><button class="sk sk-b2" data-a="bull" data-v="D"'+(lock?" disabled":"")+'>Bull 50</button><button class="sk sk-ms" data-a="miss"'+(lock?" disabled":"")+'>Miss</button></div>';
     }
-    if(S.darts.length)h+='<button class="btn btn-ghost btn-sm" style="margin-top:10px" data-a="undo">↩ Letzten Pfeil rückgängig</button>';
+    h+='<div class="undo-pad">'+undoBtn+'</div>';
   }
-  bot.innerHTML=h+'</div>';
+  bot.innerHTML=h+'</div></div>';
 }
 function renderOvl(){
   let h=S.toast?'<div class="toast">'+S.toast+'</div>':"";
