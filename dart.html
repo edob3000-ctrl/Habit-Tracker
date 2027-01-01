@@ -100,6 +100,7 @@ select.inp{padding:9px 10px;font-size:.95rem;}
 .camwrap video{display:block;width:100%;max-height:230px;object-fit:contain;background:#000;}
 .camwrap canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
 .cambar{display:flex;gap:6px;align-items:center;margin-top:6px;}
+.camdiag{font-family:'Share Tech Mono',monospace;font-size:.74rem;color:#8a8ac0;margin-top:5px;line-height:1.5;}
 .camstat{flex:1;font-family:'Share Tech Mono',monospace;font-size:.8rem;color:#3dff6e;}
 #calib{position:fixed;inset:0;background:#000;z-index:300;display:none;flex-direction:column;}
 #calib.open{display:flex;}
@@ -107,6 +108,14 @@ select.inp{padding:9px 10px;font-size:.95rem;}
 #calib .cv{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;}
 #calib canvas{max-width:100%;max-height:100%;touch-action:none;}
 #calib .cb{display:flex;gap:8px;padding:10px;background:#0b0b1c;}
+.board{width:100%;max-width:440px;display:block;margin:0 auto 8px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+.board .bs{cursor:pointer;stroke:#05050f;stroke-width:1.5;}
+.board .bs:active{filter:brightness(1.7);}
+.board.lock{opacity:.35;pointer-events:none;}
+.board text{fill:#a0a0cc;font:700 17px Rajdhani,system-ui,sans-serif;pointer-events:none;}
+.inmode{display:flex;gap:4px;margin-bottom:10px;}
+.inmode button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid #1a1a44;background:#06061a;color:#6060a8;font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer;}
+.inmode button.sel{background:#071407;border-color:#3dff6eaa;color:#3dff6e;}
 .mb8{margin-bottom:8px;}.mb12{margin-bottom:12px;}
 </style>
 </head>
@@ -120,6 +129,7 @@ select.inp{padding:9px 10px;font-size:.95rem;}
       <button class="btn btn-ghost btn-sm" style="width:auto" data-a="camClear">Board leer</button>
       <button class="btn btn-ghost btn-sm" style="width:auto" data-a="calib">Kalibrieren</button>
     </div>
+    <div class="camdiag" id="camDiag"></div>
   </div>
   <div id="bottom"></div>
 </div>
@@ -170,13 +180,13 @@ for(let n=40;n>=2;n-=2)CHECKOUTS[n]="D"+n/2;
 for(let n=39;n>=3;n-=2){const d=n>=33?16:n>=17?8:n>=9?4:n>=5?2:1;CHECKOUTS[n]="S"+(n-2*d)+" D"+d;}
 
 function mkDart(n,mod){
-  if(n===0)return{value:0,isDouble:false,label:"Miss",mod:"S",say:"Daneben"};
+  if(n===0)return{value:0,isDouble:false,label:"Miss",mod:"S",say:"Miss"};
   if(n===25)return mod==="D"?{value:50,isDouble:true,label:"Bull 50",mod:"D",say:"Bullseye"}
-                           :{value:25,isDouble:false,label:"Bull 25",mod:"S",say:"Bull"};
+                           :{value:25,isDouble:false,label:"Bull 25",mod:"S",say:"Twenty five"};
   if(mod!=="D"&&mod!=="T")mod="S";
   const mult=mod==="D"?2:mod==="T"?3:1;
   return{value:n*mult,isDouble:mod==="D",label:(mod==="S"?"":mod)+n,mod,
-         say:(mod==="D"?"Doppel ":mod==="T"?"Triple ":"")+n};
+         say:(mod==="D"?"Double ":mod==="T"?"Treble ":"")+n};
 }
 function evaluate(score,darts){
   let sum=0;
@@ -188,7 +198,7 @@ function evaluate(score,darts){
   return{status:darts.length>=3?"done":"open",used:darts.length,sum};
 }
 function sayRoute(r){
-  return r.split(" ").map(t=>t==="Bull"?"Bull":t[0]==="T"?"Triple "+t.slice(1):t[0]==="D"?"Doppel "+t.slice(1):t.slice(1)).join(", ");
+  return r.split(" ").map(t=>t==="Bull"?"bullseye":t[0]==="T"?"treble "+t.slice(1):t[0]==="D"?"double "+t.slice(1):t.slice(1)).join(", ");
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function neighbor(n){const i=ORDER.indexOf(n);return ORDER[(i+(Math.random()<.5?1:19))%20];}
@@ -248,32 +258,53 @@ function scoreAt(x,y){
   const n=ORDER[Math.floor(a/18)];
   return mkDart(n,(r>=99&&r<=107)?"T":r>=162?"D":"S");
 }
-/* Größten zusammenhängenden Fleck finden und Dartspitze schätzen (dünnes Ende) */
-function findTip(mask,W,H,minSize){
-  const seen=new Uint8Array(W*H);let best=null;const stack=new Int32Array(W*H);
-  for(let i=0;i<W*H;i++){
-    if(!mask[i]||seen[i])continue;
+/* Dart im Differenzbild finden: starker Kern (v. a. Flight) + schwacher Schaft, Spitze = dünnes Ende */
+function blobStats(px,W){
+  let mx=0,my=0;for(const p of px){mx+=p%W;my+=(p/W)|0;}mx/=px.length;my/=px.length;
+  let sxx=0,syy=0,sxy=0;
+  for(const p of px){const dx=p%W-mx,dy=((p/W)|0)-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy;}
+  sxx/=px.length;syy/=px.length;sxy/=px.length;
+  const th=.5*Math.atan2(2*sxy,sxx-syy),m=(sxx+syy)/2,d=Math.sqrt(((sxx-syy)/2)**2+sxy*sxy);
+  return{mx,my,cx:Math.cos(th),cy:Math.sin(th),sMaj:Math.sqrt(m+d),sMin:Math.sqrt(Math.max(m-d,.25))};
+}
+function findTip(diff,W,H,T,minSize){
+  const N=W*H,dil=new Uint8Array(N);
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;
+    if(diff[i]>T){dil[i]=dil[i-1]=dil[i+1]=dil[i-W]=dil[i+W]=dil[i-W-1]=dil[i-W+1]=dil[i+W-1]=dil[i+W+1]=1;}}
+  const seen=new Uint8Array(N),stack=new Int32Array(N);let best=null;
+  for(let i=0;i<N;i++){
+    if(!dil[i]||seen[i])continue;
     let sp=0;stack[sp++]=i;seen[i]=1;const px=[];
     while(sp){const p=stack[--sp];px.push(p);const x=p%W,y=(p/W)|0;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
         const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
-        const q=ny*W+nx;if(mask[q]&&!seen[q]){seen[q]=1;stack[sp++]=q;}}}
+        const q=ny*W+nx;if(dil[q]&&!seen[q]){seen[q]=1;stack[sp++]=q;}}}
     if(!best||px.length>best.length)best=px;
   }
-  if(!best||best.length<minSize)return null;
-  let mx=0,my=0;for(const p of best){mx+=p%W;my+=(p/W)|0;}mx/=best.length;my/=best.length;
-  let sxx=0,syy=0,sxy=0;
-  for(const p of best){const dx=p%W-mx,dy=((p/W)|0)-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy;}
-  const th=.5*Math.atan2(2*sxy,sxx-syy),cx=Math.cos(th),cy=Math.sin(th);
-  let tmin=1e9,tmax=-1e9;const ts=new Float32Array(best.length);
-  best.forEach((p,k)=>{const t=(p%W-mx)*cx+(((p/W)|0)-my)*cy;ts[k]=t;if(t<tmin)tmin=t;if(t>tmax)tmax=t;});
+  if(!best)return null;
+  let strong=0;for(const p of best)if(diff[p]>T)strong++;
+  if(strong<minSize)return null;
+  /* schwache Fortsetzung (dunkler Schaft auf dunklem Feld) anhängen */
+  const st=blobStats(best,W),lowT=Math.max(6,T*.45),elong=st.sMaj>2.5*st.sMin,lim=3,cap=best.length*6+300;
+  const inb=new Uint8Array(N);for(const p of best)inb[p]=1;
+  const grown=best.slice();let qi=0;
+  while(qi<grown.length&&grown.length<cap){
+    const p=grown[qi++],x=p%W,y=(p/W)|0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+      const q=ny*W+nx;if(inb[q]||diff[q]<=lowT)continue;
+      if(elong&&Math.abs(-(nx-st.mx)*st.cy+(ny-st.my)*st.cx)>lim)continue;
+      inb[q]=1;grown.push(q);}
+  }
+  const g=blobStats(grown,W);let tmin=1e9,tmax=-1e9;const ts=new Float32Array(grown.length);
+  for(let k=0;k<grown.length;k++){const p=grown[k],t=(p%W-g.mx)*g.cx+(((p/W)|0)-g.my)*g.cy;ts[k]=t;if(t<tmin)tmin=t;if(t>tmax)tmax=t;}
   const L=tmax-tmin;
-  if(L<6)return{x:mx,y:my,size:best.length};
+  if(L<6)return{x:g.mx,y:g.my,size:grown.length};
   let nLo=0,nHi=0;
   for(let k=0;k<ts.length;k++){if(ts[k]<tmin+.25*L)nLo++;else if(ts[k]>tmax-.25*L)nHi++;}
   const lowIsTip=nLo<=nHi;let tx=0,ty=0,c=0;
-  best.forEach((p,k)=>{const hit=lowIsTip?ts[k]<=tmin+1.5:ts[k]>=tmax-1.5;if(hit){tx+=p%W;ty+=(p/W)|0;c++;}});
-  return{x:tx/c,y:ty/c,size:best.length};
+  for(let k=0;k<grown.length;k++){const hit=lowIsTip?ts[k]<=tmin+1.5:ts[k]>=tmax-1.5;if(hit){tx+=grown[k]%W;ty+=(grown[k]/W)|0;c++;}}
+  return{x:tx/c,y:ty/c,size:grown.length};
 }
 if(typeof module!=="undefined")module.exports={ORDER,CHECKOUTS,mkDart,evaluate,sayRoute,aiDart,solveH,applyH,invH,scoreAt,findTip,BOARD_PTS};
 </script>
@@ -288,7 +319,7 @@ const LEG_OPTIONS=[{label:"1 Leg",value:1},{label:"Best of 3",value:2},{label:"B
 const S={screen:"home",players:[],turn:0,darts:[],modifier:"S",editIdx:-1,winner:null,legWinner:null,
   legGoal:1,currentLeg:1,legStarter:0,names:["Spieler 1","Spieler 2"],withAI:false,menu:false,settings:false,
   pending:null,toast:"",gid:0,camMsg:"",camDevices:[],
-  opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:""},store.get("dart501opt",{})),
+  opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:"",input:"keys"},store.get("dart501opt",{})),
   calib:store.get("dart501calib",null)};
 const saveOpt=()=>store.set("dart501opt",S.opt);
 const mkPlayer=(id,name,isAI)=>({id,name,isAI:!!isAI,score:501,history:[],legs:0,dartsThrown:0,triplesThrown:0,legDartsThrown:0,legPointsScored:0,totalPointsScored:0});
@@ -298,19 +329,30 @@ const matchAvg=p=>p.dartsThrown>0?(p.totalPointsScored/p.dartsThrown*3).toFixed(
 /* ---- Sprachausgabe ---- */
 let claudeTts=null;
 try{if(window.claude&&window.claude.use)window.claude.use("tts").then(t=>{claudeTts=t;}).catch(()=>{});}catch(e){}
-function speak(text,force){
+/* Ansagen auf Englisch im Stil eines Dart-Callers: tiefe britische Stimme, ruhig, 180 gedehnt */
+function callerVoice(){
+  const vs=speechSynthesis.getVoices();
+  const pick=[/UK English Male/i,/\b(Daniel|Arthur|Oliver|George|Ryan|Thomas)\b/i,/en[-_]GB.*male/i,/male.*en[-_]GB/i];
+  for(const re of pick){const v=vs.find(v=>re.test(v.name+" "+v.lang)&&/^en/i.test(v.lang||"en"));if(v)return v;}
+  return vs.find(v=>/^en[-_]GB/i.test(v.lang||""))||vs.find(v=>/^en/i.test(v.lang||""))||null;
+}
+function speak(text,force,big){
   if(!S.opt.voice&&!force)return;
   try{
     if("speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined"){
-      const u=new SpeechSynthesisUtterance(text);u.lang="de-DE";u.volume=S.opt.vol;u.rate=1.05;
-      const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith("de"));if(v)u.voice=v;
+      const u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.volume=S.opt.vol;u.pitch=big?.6:.75;u.rate=big?.7:.9;
+      const v=callerVoice();if(v){u.voice=v;u.lang=v.lang;}
       speechSynthesis.speak(u);
-    }else if(claudeTts){claudeTts.speak(text,{language:"de"}).catch(()=>{});}
+    }else if(claudeTts){claudeTts.speak(text,{language:"en",voice:"rounded",rate:big?.8:.95}).catch(()=>{});}
   }catch(e){}
+}
+function sayScore(n){
+  if(n===180)speak("One hundred and eighty!",false,true);
+  else speak(n===0?"No score.":String(n)+(n>=140?"!":"."),false,n>=140);
 }
 function announceTurn(){
   const p=S.players[S.turn];if(!p||p.isAI||!S.opt.sayCheckout)return;
-  const r=CHECKOUTS[p.score];if(r)speak(p.name+", "+p.score+" Rest. "+sayRoute(r)+".");
+  const r=CHECKOUTS[p.score];if(r)speak(p.name+", you require "+p.score+". "+sayRoute(r)+".");
 }
 
 /* ---- Spielablauf ---- */
@@ -320,7 +362,7 @@ function startGame(){
   S.gid++;S.players=ps;S.turn=0;S.darts=[];S.currentLeg=1;S.legStarter=0;S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{});}catch(e){}
   if(S.opt.cam)cam.start();
-  speak("Game on.");render();maybeAI();
+  speak("Game on!",false,true);render();maybeAI();
 }
 function resetAll(){
   clearPending();S.gid++;S.screen="home";S.players=[];S.darts=[];S.winner=null;S.legWinner=null;S.menu=false;S.settings=false;S.editIdx=-1;
@@ -353,21 +395,21 @@ function commit(){
   cp.dartsThrown+=thrown.length;cp.legDartsThrown+=thrown.length;cp.triplesThrown+=thrown.filter(d=>d.mod==="T").length;
   S.darts=[];S.editIdx=-1;S.modifier="S";cam.waitClear();
   if(ev.status==="bust"){
-    showToast("💥 ÜBERWURF!");speak("Überworfen.");S.turn=next;
+    showToast("💥 ÜBERWURF!");speak("Bust. No score.");S.turn=next;
   }else{
     cp.score-=ev.sum;cp.history.push(ev.sum);cp.legPointsScored+=ev.sum;cp.totalPointsScored+=ev.sum;
     if(ev.status==="win"){legWin(S.turn);render();return;}
-    speak(String(ev.sum));S.turn=next;
+    sayScore(ev.sum);S.turn=next;
   }
   announceTurn();render();maybeAI();
 }
 function legWin(idx){
   const w=S.players[idx];w.legs++;
-  if(w.legs>=S.legGoal){S.winner=w;S.screen="winner";speak("Game Shot und Match. "+w.name+" gewinnt.");return;}
+  if(w.legs>=S.legGoal){S.winner=w;S.screen="winner";speak("Game shot, and the match, "+w.name+"!",false,true);return;}
   S.legWinner={name:w.name,legs:w.legs,leg:S.currentLeg,stats:S.players.map(p=>({name:p.name,avg:legAvg(p),darts:p.legDartsThrown}))};
   S.players.forEach(p=>{p.score=501;p.history=[];p.legDartsThrown=0;p.legPointsScored=0;});
   S.legStarter=(S.legStarter+1)%S.players.length;S.turn=S.legStarter;S.currentLeg++;
-  speak("Game Shot. Leg für "+w.name+".");
+  speak("Game shot, and the leg, "+w.name+"!",false,true);
 }
 function humanAvg(){
   const hs=S.players.filter(p=>!p.isAI&&p.dartsThrown>=6);
@@ -393,7 +435,7 @@ function showToast(t){S.toast=t;clearTimeout(toastT);toastT=setTimeout(()=>{S.to
 
 /* ---- Kamera ---- */
 const cam={on:false,stream:null,state:"off",W:480,H:360,cv:document.createElement("canvas"),prev:null,cur:null,empty:null,
-  stable:0,mask:null,h:null,hi:null,timer:null,seen:0,lastTip:null,
+  stable:0,mask:null,crop:[0,0,1,1],vw:0,h:null,hi:null,timer:null,seen:0,lastTip:null,
   status(t){$("camStat").textContent=t;},
   async start(){
     if(this.on)return true;
@@ -401,13 +443,13 @@ const cam={on:false,stream:null,state:"off",W:480,H:360,cv:document.createElemen
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){this.fail("Kamera ist in dieser Ansicht nicht verfügbar. Öffne die App als eigene Seite (https) im Browser.");return false;}
     try{
       const sel=S.opt.camId?{deviceId:{exact:S.opt.camId}}:{facingMode:{ideal:"environment"}};
-      this.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:Object.assign({width:{ideal:1280},height:{ideal:720}},sel)});
+      this.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:Object.assign({width:{ideal:1920},height:{ideal:1080}},sel)});
     }catch(e){
       if(S.opt.camId){S.opt.camId="";saveOpt();}
       this.fail("Kamera konnte nicht gestartet werden ("+(e&&e.name||"Fehler")+"). In der Claude-Ansicht ist die Kamera gesperrt; als eigene Seite im Browser funktioniert sie.");return false;
     }
     const v=$("vid");v.srcObject=this.stream;try{await v.play();}catch(e){}
-    this.on=true;this.prev=this.cur=this.empty=null;this.stable=0;this.seen=0;this.state="ready";
+    this.on=true;this.mask=null;this.prev=this.cur=this.empty=null;this.stable=0;this.seen=0;this.state="ready";
     try{const ds=await navigator.mediaDevices.enumerateDevices();S.camDevices=ds.filter(d=>d.kind==="videoinput").map((d,i)=>({id:d.deviceId,label:d.label||("Kamera "+(i+1))}));}catch(e){}
     this.setCalib();this.timer=setInterval(()=>this.tick(),130);
     render();return true;
@@ -419,14 +461,35 @@ const cam={on:false,stream:null,state:"off",W:480,H:360,cv:document.createElemen
     $("camDock").hidden=true;
   },
   setCalib(){
-    this.h=this.hi=this.mask=null;
-    if(S.calib&&S.calib.length===4){this.h=solveH(S.calib,BOARD_PTS);this.hi=this.h?invH(this.h):null;}
+    this.h=this.hi=this.mask=null;this.prev=this.cur=this.empty=null;
+    if(S.calib&&S.calib.length===4){this.h=solveH(S.calib,BOARD_PTS);this.hi=this.h?invH(this.h):null;if(!this.hi)this.h=null;}
     this.drawOverlay();
   },
-  buildMask(){
-    const W=this.W,H=this.H,m=new Uint8Array(W*H);
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const b=applyH(this.h,x/W,y/H);if(Math.hypot(b[0],b[1])<=300)m[y*W+x]=1;}
-    this.mask=m;
+  /* Nur den Board-Ausschnitt auswerten, dafür in hoher Auflösung */
+  geom(vw,vh){
+    let x0=1,y0=1,x1=0,y1=0;
+    for(let a=0;a<72;a++){const t=a/72*2*Math.PI,p=applyH(this.hi,340*Math.cos(t),340*Math.sin(t));
+      const px=clamp(p[0],0,1),py=clamp(p[1],0,1);if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}
+    if(!(x1-x0>.05&&y1-y0>.05)){x0=0;y0=0;x1=1;y1=1;}
+    this.crop=[x0,y0,x1,y1];this.vw=vw;
+    const cw=(x1-x0)*vw,ch=(y1-y0)*vh,sc=Math.min(1,640/Math.max(cw,ch));
+    const W=this.W=Math.max(32,Math.round(cw*sc)),H=this.H=Math.max(32,Math.round(ch*sc));
+    this.cv.width=W;this.cv.height=H;
+    const m=new Uint8Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const b=applyH(this.h,x0+(x+.5)/W*(x1-x0),y0+(y+.5)/H*(y1-y0));if(Math.hypot(b[0],b[1])<=340)m[y*W+x]=1;}
+    this.mask=m;this.prev=this.cur=this.empty=null;this.stable=0;
+    /* Diagnose: Bildpunkte je Millimeter Board (schwächere Richtung zählt) */
+    const pa=applyH(this.hi,-170,0),pb=applyH(this.hi,170,0),pc=applyH(this.hi,0,-170),pd=applyH(this.hi,0,170);
+    this.pxmm=Math.min(Math.hypot((pb[0]-pa[0])*vw,(pb[1]-pa[1])*vh),Math.hypot((pd[0]-pc[0])*vw,(pd[1]-pc[1])*vh))/340;
+    this.vh=vh;this.noise=null;
+  },
+  diag(){
+    const el=$("camDiag");if(!this.pxmm){el.textContent="";return;}
+    const dot=(v,g,y,inv)=>(inv?(v<=g?"🟢":v<=y?"🟡":"🔴"):(v>=g?"🟢":v>=y?"🟡":"🔴"));
+    const n=this.noise;
+    el.textContent="Kamera "+this.vw+"×"+this.vh+" · "+dot(this.pxmm,1.5,.8)+" "+this.pxmm.toFixed(1)+" px/mm"
+      +(n==null?"":" · "+dot(n,3,6,true)+" Rauschen "+n.toFixed(1))
+      +(this.pxmm<.8?" · Board zu klein im Bild":"")+(n!=null&&n*3>S.opt.sens?" · Licht zu schwach":"");
   },
   waitClear(){if(this.on){this.state="waitClear";this.seen=0;}},
   clearNow(){if(this.on){this.empty=this.cur=this.prev;this.state="ready";this.seen=0;this.lastTip=null;this.drawOverlay();}},
@@ -434,27 +497,33 @@ const cam={on:false,stream:null,state:"off",W:480,H:360,cv:document.createElemen
     const cp=S.players[S.turn];
     return S.screen==="game"&&cp&&!cp.isAI&&!S.legWinner&&!S.menu&&!S.settings&&S.editIdx<0&&evaluate(cp.score,S.darts).status==="open";
   },
+  /* Farbdifferenz je Bildpunkt (größter Kanalunterschied), nur innerhalb der Board-Maske */
   count(a,b,T,out){
     let c=0;const m=this.mask;
-    for(let i=0;i<a.length;i++){const d=m[i]&&Math.abs(a[i]-b[i])>T?1:0;if(out)out[i]=d;c+=d;}
+    for(let i=0,j=0;i<m.length;i++,j+=4){
+      if(!m[i])continue;
+      let d=Math.abs(a[j]-b[j]);const d2=Math.abs(a[j+1]-b[j+1]),d3=Math.abs(a[j+2]-b[j+2]);
+      if(d2>d)d=d2;if(d3>d)d=d3;if(out)out[i]=d;if(d>T)c++;
+    }
     return c;
   },
   tick(){
     const v=$("vid");if(!v.videoWidth)return;
-    const H=Math.round(this.W*v.videoHeight/v.videoWidth);
-    if(H!==this.H||this.cv.width!==this.W){this.H=H;this.cv.width=this.W;this.cv.height=H;this.prev=this.cur=this.empty=null;this.mask=null;}
-    const W=this.W,ctx=this.cv.getContext("2d",{willReadFrequently:true});
-    ctx.drawImage(v,0,0,W,H);
-    const d=ctx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);
-    for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
-    const T=S.opt.sens,prev=this.prev;this.prev=g;
     if(!this.h){this.status("Bitte kalibrieren");return;}
-    if(!this.mask)this.buildMask();
+    if(!this.mask||this.vw!==v.videoWidth)this.geom(v.videoWidth,v.videoHeight);
+    const W=this.W,H=this.H,cr=this.crop,ctx=this.cv.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(v,cr[0]*v.videoWidth,cr[1]*v.videoHeight,(cr[2]-cr[0])*v.videoWidth,(cr[3]-cr[1])*v.videoHeight,0,0,W,H);
+    const g=ctx.getImageData(0,0,W,H).data;
+    const T=S.opt.sens,prev=this.prev;this.prev=g;
     if(prev&&prev.length===g.length){
-      if(this.count(g,prev,T)>W*H*.0015){this.stable=0;this.status("Bewegung …");return;}
+      if(this.count(g,prev,T)>W*H*.0015){this.stable=0;this.status("Bewegung …");this.diag();return;}
+      let sn=0,nn=0;const mk=this.mask;
+      for(let i=0;i<mk.length;i+=3){if(!mk[i])continue;sn+=Math.abs(g[i*4+1]-prev[i*4+1]);nn++;}
+      if(nn){const nz=sn/nn;this.noise=this.noise==null?nz:this.noise*.85+nz*.15;}
+      this.diag();
     }
     this.stable++;if(this.stable<3)return;
-    const minPix=Math.max(25,W*H*.00025),maxPix=W*H*.08;
+    const minPix=Math.max(25,W*H*.00015),maxPix=W*H*.1;
     if(!this.empty){this.empty=g;this.cur=g;this.state="ready";}
     if(this.state==="waitClear"){
       if(this.count(g,this.empty,T)<minPix*2){this.empty=g;this.cur=g;this.state="ready";this.lastTip=null;this.drawOverlay();}
@@ -472,10 +541,11 @@ const cam={on:false,stream:null,state:"off",W:480,H:360,cv:document.createElemen
       else this.status("Zu große Änderung – Board frei?");
       return;
     }
-    const tip=findTip(out,W,H,minPix*.6);
+    const tip=findTip(out,W,H,T,minPix*.6);
     if(!tip){this.cur=g;return;}
-    const b=applyH(this.h,tip.x/W,tip.y/H),dart=scoreAt(b[0],b[1]);
-    this.cur=g;this.seen++;this.lastTip={x:tip.x/W,y:tip.y/H};this.stable=0;
+    const nx=cr[0]+tip.x/W*(cr[2]-cr[0]),ny=cr[1]+tip.y/H*(cr[3]-cr[1]);
+    const b=applyH(this.h,nx,ny),dart=scoreAt(b[0],b[1]);
+    this.cur=g;this.seen++;this.lastTip={x:nx,y:ny};this.stable=0;
     this.status("Erkannt: "+dart.label);this.drawOverlay();
     inputDart(dart,true);
   },
@@ -559,6 +629,23 @@ function render(){
   }else if(S.screen==="game"){renderGame(top,bot);}
   renderOvl();
 }
+function boardSvg(lock){
+  const R=[14,32,90,120,160,195]; /* Ringe bewusst breiter als am echten Board, damit man sie trifft */
+  const pt=(r,a)=>(r*Math.sin(a)).toFixed(1)+" "+(-r*Math.cos(a)).toFixed(1);
+  const seg=(r0,r1,a0,a1)=>"M"+pt(r1,a0)+" A"+r1+" "+r1+" 0 0 1 "+pt(r1,a1)+" L"+pt(r0,a1)+" A"+r0+" "+r0+" 0 0 0 "+pt(r0,a0)+"Z";
+  const p=(d,fill,n,m,lbl)=>'<path class="bs" d="'+d+'" fill="'+fill+'" data-a="bd" data-v="'+n+'" data-m="'+m+'" aria-label="'+lbl+'"/>';
+  let h='<svg class="board'+(lock?" lock":"")+'" viewBox="-232 -232 464 464" role="group" aria-label="Dartscheibe"><circle r="231" fill="#0a0a18"/>';
+  ORDER.forEach((n,k)=>{
+    const a0=(k*18-9)*Math.PI/180,a1=(k*18+9)*Math.PI/180,dark=k%2===0,si=dark?"#1b1b38":"#e6dcb4",ri=dark?"#e0334f":"#1fae55";
+    h+=p(seg(R[1],R[2],a0,a1),si,n,"S",n)+p(seg(R[2],R[3],a0,a1),ri,n,"T","Triple "+n)
+      +p(seg(R[3],R[4],a0,a1),si,n,"S",n)+p(seg(R[4],R[5],a0,a1),ri,n,"D","Doppel "+n);
+    const t=k*18*Math.PI/180;
+    h+='<text x="'+(214*Math.sin(t)).toFixed(1)+'" y="'+(-214*Math.cos(t)).toFixed(1)+'" text-anchor="middle" dominant-baseline="central">'+n+'</text>';
+  });
+  h+='<circle class="bs" r="'+R[1]+'" fill="#1fae55" data-a="bd" data-v="25" data-m="S" aria-label="Bull 25"/>'
+    +'<circle class="bs" r="'+R[0]+'" fill="#e0334f" data-a="bd" data-v="25" data-m="D" aria-label="Bull 50"/>';
+  return h+'</svg>';
+}
 function renderGame(top,bot){
   const cp=S.players[S.turn],ev=evaluate(cp.score,S.darts),liveRem=cp.score-ev.sum,total=S.legGoal*2-1;
   const legDarts=S.players.reduce((s,p)=>s+p.legDartsThrown,0)+(cp.isAI?0:0);
@@ -584,10 +671,17 @@ function renderGame(top,bot){
   }
   if(showHint)h+='<div class="hint'+(liveRem<=40?" g":"")+'">💡 '+liveRem+' → '+hintR+'</div>';
   if(!cp.isAI){
-    const m=S.modifier;
-    h+='<div class="mods">'+[["S","Single"],["D","Doppel"],["T","Triple"]].map(x=>'<button class="mod'+(m===x[0]?" "+x[0].toLowerCase():"")+'" data-a="mod" data-v="'+x[0]+'">'+x[1]+'</button>').join("")+'</div><div class="ngrid">';
-    for(let n=1;n<=20;n++)h+='<button class="nk'+(m==="D"?" is-d":m==="T"?" is-t":"")+'" data-a="num" data-v="'+n+'"'+(lock?" disabled":"")+'>'+n+'</button>';
-    h+='</div><div class="srow"><button class="sk sk-b1" data-a="bull" data-v="S"'+(lock?" disabled":"")+'>Bull 25</button><button class="sk sk-b2" data-a="bull" data-v="D"'+(lock?" disabled":"")+'>Bull 50</button><button class="sk sk-ms" data-a="miss"'+(lock?" disabled":"")+'>Miss</button></div>';
+    const brd=S.opt.input==="board";
+    h+='<div class="inmode"><button class="'+(brd?"":"sel")+'" data-a="inmode" data-v="keys">Tasten</button><button class="'+(brd?"sel":"")+'" data-a="inmode" data-v="board">Scheibe</button></div>';
+    if(brd){
+      h+=boardSvg(lock)+'<div style="text-align:center;color:#6a6aa5;font-size:.8rem;margin-bottom:8px">Innerer Farbring = Triple · äußerer Farbring = Doppel</div>'
+        +'<button class="sk sk-ms" style="width:100%" data-a="miss"'+(lock?" disabled":"")+'>Miss (daneben)</button>';
+    }else{
+      const m=S.modifier;
+      h+='<div class="mods">'+[["S","Single"],["D","Doppel"],["T","Triple"]].map(x=>'<button class="mod'+(m===x[0]?" "+x[0].toLowerCase():"")+'" data-a="mod" data-v="'+x[0]+'">'+x[1]+'</button>').join("")+'</div><div class="ngrid">';
+      for(let n=1;n<=20;n++)h+='<button class="nk'+(m==="D"?" is-d":m==="T"?" is-t":"")+'" data-a="num" data-v="'+n+'"'+(lock?" disabled":"")+'>'+n+'</button>';
+      h+='</div><div class="srow"><button class="sk sk-b1" data-a="bull" data-v="S"'+(lock?" disabled":"")+'>Bull 25</button><button class="sk sk-b2" data-a="bull" data-v="D"'+(lock?" disabled":"")+'>Bull 50</button><button class="sk sk-ms" data-a="miss"'+(lock?" disabled":"")+'>Miss</button></div>';
+    }
     if(S.darts.length)h+='<button class="btn btn-ghost btn-sm" style="margin-top:10px" data-a="undo">↩ Letzten Pfeil rückgängig</button>';
   }
   bot.innerHTML=h+'</div>';
@@ -601,14 +695,14 @@ function renderOvl(){
   if(S.settings){
     h+='<div class="overlay"><div class="card" style="max-width:420px"><div style="font-size:1.2rem;font-weight:700;margin-bottom:6px">Kamera &amp; Sprache</div>'
       +'<div class="sec" style="margin-top:12px">Sprachausgabe</div>'
-      +'<div class="set-row"><div>Ansagen<small>Aufnahme, Überworfen, Leg und Match</small></div>'+sw("voice")+'</div>'
-      +'<div class="set-row"><div>Checkout-Weg ansagen<small>z. B. „96 Rest. Triple 20, Doppel 18“</small></div>'+sw("sayCheckout")+'</div>'
+      +'<div class="set-row"><div>Ansagen (englisch)<small>Caller-Stil: Score, Bust, Game Shot</small></div>'+sw("voice")+'</div>'
+      +'<div class="set-row"><div>Checkout-Weg ansagen<small>z. B. „You require 96. Treble 20, double 18“</small></div>'+sw("sayCheckout")+'</div>'
       +'<div class="set-row"><div>Lautstärke</div><input type="range" min="0" max="1" step="0.1" value="'+S.opt.vol+'" data-i="vol" aria-label="Lautstärke"></div>'
       +'<button class="btn btn-ghost btn-sm" style="margin-top:10px" data-a="testVoice">🔊 Stimme testen</button>'
       +'<div class="sec" style="margin-top:18px">Kamera-Zählung</div>'
       +'<div class="set-row"><div>Automatisch zählen<small>Kamera fest aufs Board richten, dann kalibrieren</small></div>'+sw("cam")+'</div>'
       +(S.camMsg?'<div class="msg">'+esc(S.camMsg)+'</div>':"")
-      +'<div class="set-row"><div>Erkannten Pfeil ansagen</div>'+sw("sayDarts")+'</div>'
+      +'<div class="set-row"><div>Erkannten Pfeil ansagen<small>z. B. „Treble 20“</small></div>'+sw("sayDarts")+'</div>'
       +'<div class="set-row"><div>Empfindlichkeit<small>links empfindlicher</small></div><input type="range" min="12" max="60" step="2" value="'+S.opt.sens+'" data-i="sens" aria-label="Empfindlichkeit"></div>'
       +(S.camDevices.length>1?'<div class="set-row"><div>Kamera</div><select class="inp" style="width:190px" data-i="camId"><option value="">Standard (Rückkamera)</option>'+S.camDevices.map(d=>'<option value="'+esc(d.id)+'"'+(d.id===S.opt.camId?" selected":"")+'>'+esc(d.label)+'</option>').join("")+'</select></div>':"")
       +(cam.on?'<button class="btn btn-ghost btn-sm" style="margin-top:10px" data-a="calib">🎯 Board kalibrieren'+(S.calib?" (neu)":"")+'</button>':"")
@@ -637,11 +731,13 @@ document.addEventListener("click",async e=>{
       S.opt[v]=!S.opt[v];saveOpt();
       if(v==="cam"){if(S.opt.cam){await cam.start();if(cam.on&&!S.calib){S.settings=false;render();calibOpen();return;}}else cam.stop();}
       break;
-    case"testVoice":speak("Hundertachtzig! "+sayRoute("T20 D18")+".",true);return;
+    case"testVoice":speak("One hundred and eighty!",true,true);speak("You require 96. "+sayRoute("T20 D18")+".",true);return;
     case"mod":S.modifier=v;break;
     case"num":inputDart(mkDart(+v,S.modifier),false);return;
     case"bull":inputDart(mkDart(25,v),false);return;
     case"miss":inputDart(mkDart(0,"S"),false);return;
+    case"bd":inputDart(mkDart(+v,el.dataset.m),false);return;
+    case"inmode":S.opt.input=v;saveOpt();break;
     case"undo":clearPending();S.darts.pop();S.editIdx=-1;break;
     case"slot":{const i=+v;if(S.players[S.turn].isAI||i>=S.darts.length)return;
       if(S.pending&&S.pending.auto){clearInterval(S.pending.t);S.pending.auto=false;}
@@ -653,7 +749,7 @@ document.addEventListener("click",async e=>{
     case"calib":S.settings=false;render();calibOpen();return;
     case"calibReset":CAL.pts=[];return;
     case"calibCancel":calibClose();return;
-    case"calibDone":if(CAL.pts.length===4){S.calib=CAL.pts.map(p=>p.slice());store.set("dart501calib",S.calib);cam.setCalib();cam.mask=null;cam.empty=cam.cur=null;}calibClose();return;
+    case"calibDone":if(CAL.pts.length===4){S.calib=CAL.pts.map(p=>p.slice());store.set("dart501calib",S.calib);cam.setCalib();}calibClose();return;
   }
   render();
 });
