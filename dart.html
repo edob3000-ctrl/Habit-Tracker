@@ -345,22 +345,12 @@ if(typeof module!=="undefined")module.exports={ORDER,CHECKOUTS,mkDart,evaluate,s
 <script>
 /* ===== Oberfläche ===== */
 const $=id=>document.getElementById(id);
-const fsCan=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
-const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
-function fsToggle(){
-  try{
-    if(fsOn()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
-    const d=document.documentElement,r=d.requestFullscreen||d.webkitRequestFullscreen;if(!r)return;
-    const p=r.call(d,{navigationUI:"hide"});if(p&&p.catch)p.catch(()=>{});
-  }catch(e){}
-}
-const fsBtn=cls=>fsCan()?'<button class="'+cls+'" data-a="fs">'+(fsOn()?"⤡  Vollbild beenden":"⛶  Vollbild")+'</button>':"";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
              set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 const LEG_OPTIONS=[{label:"1 Leg",value:1},{label:"Best of 3",value:2},{label:"Best of 5",value:3},{label:"Best of 7",value:4}];
 const S={screen:"home",players:[],turn:0,darts:[],modifier:"S",editIdx:-1,winner:null,legWinner:null,
-  legGoal:1,currentLeg:1,legStarter:0,names:["Spieler 1","Spieler 2"],withAI:false,menu:false,settings:false,
+  legGoal:1,currentLeg:1,legStarter:0,names:["Stephan","Nathalie"],withAI:false,menu:false,settings:false,
   pending:null,toast:"",gid:0,hist:[],camMsg:"",camDevices:[],
   opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:"",input:"keys"},store.get("dart501opt",{})),
   calib:store.get("dart501calib",null)};
@@ -669,7 +659,7 @@ function render(){
     bot.innerHTML="";
     top.innerHTML='<div class="center"><div style="text-align:center"><div style="font-size:4rem;line-height:1">🎯</div><div class="logo">DART 501</div><div class="sub">DOPPEL RAUS</div></div>'
       +'<div class="card" style="max-width:380px"><button class="btn btn-g mb8" data-a="setup">🎮  SPIEL STARTEN</button>'
-      +'<button class="btn btn-ghost" data-a="settings">⚙  Einstellungen</button>'+fsBtn("btn btn-ghost\" style=\"margin-top:8px")+'</div></div>';
+      +'<button class="btn btn-ghost" data-a="settings">⚙  Einstellungen</button></div></div>';
   }else if(S.screen==="setup"){
     bot.innerHTML="";
     top.innerHTML='<div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:1.2rem">Spieler</h2><span class="tag tag-o">'+S.names.length+'/4</span></div>'
@@ -707,7 +697,7 @@ function boardSvg(lock){
 function renderGame(top,bot){
   const cp=S.players[S.turn],ev=evaluate(cp.score,S.darts),liveRem=cp.score-ev.sum,total=S.legGoal*2-1;
   const legDarts=S.players.reduce((s,p)=>s+p.legDartsThrown,0)+(cp.isAI?0:0);
-  top.innerHTML='<div class="game-hdr"><div class="hdr-title">'+(S.legGoal===1?"1 LEG":"BEST OF "+total)+'</div><div class="mono" style="font-size:.85rem;color:#7070b0">'+legDarts+' Würfe</div><div class="hdr-info mono">LEG '+S.currentLeg+(S.legGoal>1?"/"+total:"")+'</div><div style="display:flex;gap:6px">'+(fsCan()?'<button class="menu-btn" data-a="fs" aria-label="Vollbild">'+(fsOn()?"⤡":"⛶")+'</button>':"")+'<button class="menu-btn" data-a="menu" aria-label="Menü">≡</button></div></div>'
+  top.innerHTML='<div class="game-hdr"><div class="hdr-title">'+(S.legGoal===1?"1 LEG":"BEST OF "+total)+'</div><div class="mono" style="font-size:.85rem;color:#7070b0">'+legDarts+' Würfe</div><div class="hdr-info mono">LEG '+S.currentLeg+(S.legGoal>1?"/"+total:"")+'</div><button class="menu-btn" data-a="menu" aria-label="Menü">≡</button></div>'
     +S.players.map((p,i)=>'<div class="pcard'+(i===S.turn?" active":"")+'"><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap"><span class="pname">'+esc(p.name)+'</span>'
       +(p.isAI?'<span class="tag tag-p">KI</span>':"")+(i===S.turn?'<span class="tag tag-g">DRAN</span>':"")+'</div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
       +(S.legGoal>1?'<div class="dots">'+Array.from({length:S.legGoal},(_,j)=>'<div class="dot'+(j<p.legs?" won":"")+'"></div>').join("")+'</div>':"")
@@ -752,7 +742,7 @@ function renderOvl(){
   if(S.legWinner){const L=S.legWinner;
     h+='<div class="overlay"><div class="card" style="max-width:340px;text-align:center;border-color:#3dff6e66"><div style="font-size:2.6rem">🎯</div><div class="sec">LEG '+L.leg+' GEWONNEN</div><div class="wname" style="font-size:2rem">'+esc(L.name)+'</div><div style="color:#7070b0;margin-bottom:12px">'+L.legs+' / '+S.legGoal+' Legs</div>'
       +'<div style="display:flex;justify-content:center;gap:16px;margin-bottom:18px">'+L.stats.map(s=>'<div><div style="font-size:.8rem;color:#7070b0">'+esc(s.name)+'</div><div class="mono" style="color:#3dff6e">⌀'+s.avg+'</div><div class="mono" style="color:#7070b0;font-size:.82rem">'+s.darts+'🎯</div></div>').join("")+'</div><button class="btn btn-g mb8" data-a="nextLeg">NÄCHSTES LEG →</button><button class="btn btn-ghost btn-sm" data-a="undoVisit">⟲ Letzte Aufnahme zurücknehmen</button></div></div>';}
-  if(S.menu)h+='<div class="overlay"><div class="card" style="max-width:300px;text-align:center"><div style="font-size:1.2rem;font-weight:700;margin-bottom:14px">Menü</div><button class="btn btn-ghost mb8" data-a="settings">⚙  Einstellungen</button>'+fsBtn("btn btn-ghost mb8")+'<button class="btn btn-red mb8" data-a="home">Spiel beenden</button><button class="btn btn-g" data-a="closeMenu">Weiterspielen</button></div></div>';
+  if(S.menu)h+='<div class="overlay"><div class="card" style="max-width:300px;text-align:center"><div style="font-size:1.2rem;font-weight:700;margin-bottom:14px">Menü</div><button class="btn btn-ghost mb8" data-a="settings">⚙  Einstellungen</button><button class="btn btn-red mb8" data-a="home">Spiel beenden</button><button class="btn btn-g" data-a="closeMenu">Weiterspielen</button></div></div>';
   if(S.settings){
     h+='<div class="overlay"><div class="card" style="max-width:420px"><div style="font-size:1.2rem;font-weight:700;margin-bottom:6px">Einstellungen</div>'
       +'<div class="sec" style="margin-top:12px">Eingabe</div>'
@@ -776,12 +766,10 @@ function renderOvl(){
 }
 
 /* ---- Ereignisse ---- */
-["fullscreenchange","webkitfullscreenchange"].forEach(n=>document.addEventListener(n,()=>render()));
 document.addEventListener("click",async e=>{
   const el=e.target.closest("[data-a]");if(!el)return;
   const a=el.dataset.a,v=el.dataset.v;
   switch(a){
-    case"fs":fsToggle();return;
     case"setup":S.screen="setup";break;
     case"home":resetAll();return;
     case"addName":S.names.push("Spieler "+(S.names.length+1));break;
