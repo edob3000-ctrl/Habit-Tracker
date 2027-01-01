@@ -128,7 +128,7 @@ select.inp{padding:9px 10px;font-size:.95rem;}
   .app.game #camDock{grid-area:cam;max-width:none;margin:0;}
   .app.game #bottom,.app.game .incard{display:contents;}
   .app.game .in-info{grid-area:info;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:14px;}
-  .app.game .in-pad{grid-area:pad;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:14px;
+  .app.game .in-pad{grid-area:pad;background:#0b0b1c;border:1px solid #18183a;border-radius:16px;padding:8px;
     position:sticky;top:10px;height:calc(100vh - 20px);height:calc(100dvh - 20px);display:flex;flex-direction:column;min-height:0;}
   .app.game .undo-info{display:block;}
   .app.game .undo-pad{display:none;}
@@ -138,7 +138,7 @@ select.inp{padding:9px 10px;font-size:.95rem;}
   .app.game .pname{font-size:1.2rem;}
   .app.game .slot{min-height:64px;}
   .app.game .inmode{flex:0 0 auto;}
-  .app.game .board{flex:1 1 auto;min-height:0;width:100%;max-width:none;height:100%;margin:0 auto 6px;}
+  .app.game .board{flex:1 1 auto;min-height:0;width:100%;max-width:none;height:100%;margin:0 auto;}
   .app.game .mods{flex:0 0 auto;}
   .app.game .mod{padding:14px 4px;font-size:1.2rem;}
   .app.game .ngrid{flex:1 1 auto;min-height:0;grid-auto-rows:1fr;gap:8px;margin-bottom:8px;}
@@ -643,7 +643,7 @@ function render(){
     bot.innerHTML="";
     top.innerHTML='<div class="center"><div style="text-align:center"><div style="font-size:4rem;line-height:1">🎯</div><div class="logo">DART 501</div><div class="sub">DOPPEL RAUS</div></div>'
       +'<div class="card" style="max-width:380px"><button class="btn btn-g mb8" data-a="setup">🎮  SPIEL STARTEN</button>'
-      +'<button class="btn btn-ghost" data-a="settings">⚙  Kamera &amp; Sprache</button></div></div>';
+      +'<button class="btn btn-ghost" data-a="settings">⚙  Einstellungen</button></div></div>';
   }else if(S.screen==="setup"){
     bot.innerHTML="";
     top.innerHTML='<div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="font-size:1.2rem">Spieler</h2><span class="tag tag-o">'+S.names.length+'/4</span></div>'
@@ -707,10 +707,8 @@ function renderGame(top,bot){
   if(cp.isAI)h+='<div class="ai-wait">🎯 '+esc(cp.name)+' wirft …</div>';
   if(!cp.isAI){
     const brd=S.opt.input==="board";
-    h+='<div class="inmode"><button class="'+(brd?"":"sel")+'" data-a="inmode" data-v="keys">Tasten</button><button class="'+(brd?"sel":"")+'" data-a="inmode" data-v="board">Scheibe</button></div>';
     if(brd){
-      h+=boardSvg(lock)+'<div style="text-align:center;color:#6a6aa5;font-size:.8rem;margin-bottom:8px">Innerer Farbring = Triple · äußerer Farbring = Doppel · schwarzer Rand = daneben</div>'
-        +'<button class="sk sk-ms" style="width:100%" data-a="miss"'+(lock?" disabled":"")+'>Miss (daneben)</button>';
+      h+=boardSvg(lock);
     }else{
       const m=S.modifier;
       h+='<div class="mods">'+[["S","Single"],["D","Doppel"],["T","Triple"]].map(x=>'<button class="mod'+(m===x[0]?" "+x[0].toLowerCase():"")+'" data-a="mod" data-v="'+x[0]+'">'+x[1]+'</button>').join("")+'</div><div class="ngrid">';
@@ -726,9 +724,12 @@ function renderOvl(){
   if(S.legWinner){const L=S.legWinner;
     h+='<div class="overlay"><div class="card" style="max-width:340px;text-align:center;border-color:#3dff6e66"><div style="font-size:2.6rem">🎯</div><div class="sec">LEG '+L.leg+' GEWONNEN</div><div class="wname" style="font-size:2rem">'+esc(L.name)+'</div><div style="color:#7070b0;margin-bottom:12px">'+L.legs+' / '+S.legGoal+' Legs</div>'
       +'<div style="display:flex;justify-content:center;gap:16px;margin-bottom:18px">'+L.stats.map(s=>'<div><div style="font-size:.8rem;color:#7070b0">'+esc(s.name)+'</div><div class="mono" style="color:#3dff6e">⌀'+s.avg+'</div><div class="mono" style="color:#7070b0;font-size:.82rem">'+s.darts+'🎯</div></div>').join("")+'</div><button class="btn btn-g" data-a="nextLeg">NÄCHSTES LEG →</button></div></div>';}
-  if(S.menu)h+='<div class="overlay"><div class="card" style="max-width:300px;text-align:center"><div style="font-size:1.2rem;font-weight:700;margin-bottom:14px">Menü</div><button class="btn btn-ghost mb8" data-a="settings">⚙  Kamera &amp; Sprache</button><button class="btn btn-red mb8" data-a="home">Spiel beenden</button><button class="btn btn-g" data-a="closeMenu">Weiterspielen</button></div></div>';
+  if(S.menu)h+='<div class="overlay"><div class="card" style="max-width:300px;text-align:center"><div style="font-size:1.2rem;font-weight:700;margin-bottom:14px">Menü</div><button class="btn btn-ghost mb8" data-a="settings">⚙  Einstellungen</button><button class="btn btn-red mb8" data-a="home">Spiel beenden</button><button class="btn btn-g" data-a="closeMenu">Weiterspielen</button></div></div>';
   if(S.settings){
-    h+='<div class="overlay"><div class="card" style="max-width:420px"><div style="font-size:1.2rem;font-weight:700;margin-bottom:6px">Kamera &amp; Sprache</div>'
+    h+='<div class="overlay"><div class="card" style="max-width:420px"><div style="font-size:1.2rem;font-weight:700;margin-bottom:6px">Einstellungen</div>'
+      +'<div class="sec" style="margin-top:12px">Eingabe</div>'
+      +'<div class="inmode" style="margin-bottom:4px"><button class="'+(S.opt.input==="board"?"":"sel")+'" data-a="inmode" data-v="keys">Zahlenfeld</button><button class="'+(S.opt.input==="board"?"sel":"")+'" data-a="inmode" data-v="board">Dartscheibe</button></div>'
+      +'<div style="color:#6a6aa5;font-size:.82rem">Scheibe: innerer Farbring = Triple, äußerer Farbring = Doppel, schwarzer Rand = daneben.</div>'
       +'<div class="sec" style="margin-top:12px">Sprachausgabe</div>'
       +'<div class="set-row"><div>Ansagen (englisch)<small>Caller-Stil: Score, Bust, Game Shot</small></div>'+sw("voice")+'</div>'
       +'<div class="set-row"><div>Checkout-Weg ansagen<small>z. B. „You require 96. Treble 20, double 18“</small></div>'+sw("sayCheckout")+'</div>'
