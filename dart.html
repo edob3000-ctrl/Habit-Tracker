@@ -149,6 +149,7 @@ select.inp{padding:9px 10px;font-size:.95rem;}
   .app.game .sk{padding:clamp(12px,2.6vh,22px) 4px;font-size:1.1rem;}
   .app.game .ai-wait{display:flex;flex:1;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:#aa55ff;}
 }
+.trgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
 .mb8{margin-bottom:8px;}.mb12{margin-bottom:12px;}
 </style>
 </head>
@@ -213,13 +214,13 @@ for(let n=40;n>=2;n-=2)CHECKOUTS[n]="D"+n/2;
 for(let n=39;n>=3;n-=2){const d=n>=33?16:n>=17?8:n>=9?4:n>=5?2:1;CHECKOUTS[n]="S"+(n-2*d)+" D"+d;}
 
 function mkDart(n,mod){
-  if(n===0)return{value:0,isDouble:false,label:"Miss",mod:"S",say:"Miss"};
-  if(n===25)return mod==="D"?{value:50,isDouble:true,label:"Bull 50",mod:"D",say:"Bullseye"}
-                           :{value:25,isDouble:false,label:"Bull 25",mod:"S",say:"Twenty five"};
+  if(n===0)return{value:0,isDouble:false,label:"Miss",mod:"S",say:"Miss",n:0};
+  if(n===25)return mod==="D"?{value:50,isDouble:true,label:"Bull 50",mod:"D",say:"Bullseye",n:25}
+                           :{value:25,isDouble:false,label:"Bull 25",mod:"S",say:"Twenty five",n:25};
   if(mod!=="D"&&mod!=="T")mod="S";
   const mult=mod==="D"?2:mod==="T"?3:1;
   return{value:n*mult,isDouble:mod==="D",label:(mod==="S"?"":mod)+n,mod,
-         say:(mod==="D"?"Double ":mod==="T"?"Treble ":"")+n};
+         say:(mod==="D"?"Double ":mod==="T"?"Treble ":"")+n,n};
 }
 function evaluate(score,darts){
   let sum=0;
@@ -361,7 +362,8 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const LEG_OPTIONS=[{label:"1 Leg",value:1},{label:"Best of 3",value:2},{label:"Best of 5",value:3},{label:"Best of 7",value:4}];
 const S={screen:"home",players:[],turn:0,darts:[],modifier:"S",editIdx:-1,winner:null,legWinner:null,
   legGoal:1,currentLeg:1,legStarter:0,names:["Stephan","Nathalie"],withAI:false,menu:false,settings:false,
-  pending:null,toast:"",gid:0,hist:[],camMsg:"",camDevices:[],
+  pending:null,toast:"",gid:0,hist:[],mode:"501",trSel:"atc",
+  tro:Object.assign({atc:"S",coRange:"61-120",coDarts:6,coRounds:10,c121Rounds:10,scoreDarts:99,shRounds:7},store.get("dart501tro",{})),camMsg:"",camDevices:[],
   opt:Object.assign({voice:true,vol:1,sayCheckout:true,sayDarts:true,cam:false,sens:30,camId:"",input:"keys",voiceName:"",pitch:.6},store.get("dart501opt",{})),
   calib:store.get("dart501calib",null)};
 const saveOpt=()=>store.set("dart501opt",S.opt);
@@ -399,17 +401,148 @@ function announceTurn(){
   const r=CHECKOUTS[p.score];if(r)speak(p.name+", you require "+p.score+". "+sayRoute(r)+".");
 }
 
+/* ---- Trainingsspiele ---- */
+const IMPOSSIBLE=[159,162,163,165,166,168,169];
+const TR_LIST=[
+  ["atc","Around the Clock","Felder 1 bis 20 und Bull der Reihe nach treffen. Gezählt werden die benötigten Darts."],
+  ["bob","Bob's 27","Doppel-Training: Start mit 27 Punkten, je 3 Darts auf D1 bis Bull. Treffer bringen den Doppelwert, eine Runde ohne Treffer kostet ihn. Bei 0 oder weniger ist Schluss."],
+  ["c121","121","Checkout ab 121 mit 9 Darts (Doppel raus). Geschafft: nächstes Ziel +1. Verfehlt: −1, nie unter 121."],
+  ["co","Checkout-Training","Zufällige Finishes aus einem Bereich. Am Ende zählt die Checkout-Quote."],
+  ["score","Scoring","Nur punkten: Average sowie Anzahl 100+, 140+ und 180."],
+  ["shang","Shanghai","Runde 1 auf die 1, Runde 2 auf die 2 usw. Nur das Rundenfeld zählt. Single, Doppel und Triple in einer Runde gewinnen sofort."]];
+const evalNow=(cp,darts)=>S.mode==="501"?evaluate(cp.score,darts):TR[S.mode].evaluate(cp,darts);
+const sumDarts=ds=>ds.reduce((a,d)=>a+d.value,0);
+const CO={ /* gemeinsame Logik für Checkout-Training und 121 */
+  setup(p,o){p.t=Object.assign({round:0,hits:0,hitDarts:0,best:0,done:false},o);p.t.rem=p.t.target;p.t.visits=p.t.per/3;},
+  rnd(t){let x;do{x=t.range[0]+Math.floor(Math.random()*(t.range[1]-t.range[0]+1));}while(IMPOSSIBLE.includes(x));return x;},
+  evaluate(p,darts){return evaluate(p.t.rem,darts);},
+  apply(p,thrown,ev){
+    const t=p.t;
+    if(ev.status==="win"){t.hits++;t.hitDarts+=(t.per/3-t.visits)*3+thrown.length;t.best=Math.max(t.best,t.target);speak("Game shot!",false,true);this.next(p,true);return;}
+    if(ev.status==="bust"){showToast("💥 ÜBERWURF!");speak("Bust. No score.");}else{t.rem-=ev.sum;sayScore(ev.sum);}
+    if(--t.visits<=0)this.next(p,false);
+  },
+  next(p,ok){
+    const t=p.t;t.round++;if(t.round>=t.rounds){t.done=true;return;}
+    if(t.ladder){let x=t.target+(ok?1:-1);while(IMPOSSIBLE.includes(x))x+=ok?1:-1;t.target=clamp(x,121,170);}
+    else t.target=this.rnd(t);
+    t.rem=t.target;t.visits=t.per/3;
+  },
+  big(p,ev){return p.t.rem-(ev&&ev.status!=="bust"?ev.sum:0);},
+  sub(p){const t=p.t;return "Ziel "+t.target+" · Runde "+Math.min(t.rounds,t.round+1)+"/"+t.rounds+" · noch "+t.visits*3+" Darts · "+t.hits+" ✓";},
+  hint(p,ev){if(ev.status!=="open")return null;const live=p.t.rem-ev.sum,r=CHECKOUTS[live];
+    return r&&r.split(" ").length<=3-S.darts.length?"💡 "+live+" → "+r:"Rest "+live+(r?" · Weg: "+r:"");},
+  announce(p){if(!S.opt.sayCheckout)return;const r=CHECKOUTS[p.t.rem];speak(p.name+", you require "+p.t.rem+"."+(r?" "+sayRoute(r)+".":""));}
+};
+const TR={
+  atc:{
+    title(){return "Around the Clock"+({S:"",D:" · Doppel",T:" · Triple"})[S.tro.atc];},key(){return "atc"+S.tro.atc;},
+    init(p){const v=S.tro.atc;p.t={v,idx:0,n:v==="T"?20:21,darts:0,done:false};},
+    label(p,idx){const v=p.t.v;if(idx>=p.t.n)return "✓";if(idx>=20)return v==="D"?"Bull 50":"Bull";return(v==="S"?"":v)+(idx+1);},
+    hit(p,idx,d){if(d.n!==(idx<20?idx+1:25))return false;return p.t.v==="S"||d.mod===p.t.v;},
+    evaluate(p,darts){let idx=p.t.idx;
+      for(let i=0;i<darts.length;i++){if(this.hit(p,idx,darts[i]))idx++;if(idx>=p.t.n)return{status:"win",used:i+1,sum:idx-p.t.idx,idx};}
+      return{status:darts.length>=3?"done":"open",used:darts.length,sum:idx-p.t.idx,idx};},
+    apply(p,thrown,ev){p.t.idx=ev.idx;p.t.darts+=thrown.length;
+      if(ev.status==="win"){p.t.done=true;speak("Game shot! "+p.t.darts+" darts.",false,true);}else speak(ev.sum?ev.sum+(ev.sum>1?" hits.":" hit."):"No score.");},
+    big(p,ev){return this.label(p,ev?ev.idx:p.t.idx);},
+    sub(p){return p.t.idx+"/"+p.t.n+" Felder · "+p.t.darts+" Darts";},
+    hint(p,ev){return ev.status==="win"?null:"Ziel: "+this.label(p,ev.idx);},
+    pendTxt(ev){return ev.status==="win"?"Fertig!":ev.sum+" Treffer";},
+    result(p){return{main:p.t.done&&p.t.idx>=p.t.n?p.t.darts+" Darts":"–",val:p.t.idx>=p.t.n?p.t.darts:null,lower:true,cols:[["Felder",p.t.idx+"/"+p.t.n]]};}
+  },
+  bob:{
+    title(){return "Bob's 27";},key(){return "bob";},
+    init(p){p.t={score:27,round:0,hits:0,done:false,out:false};},
+    tn(r){return r<20?r+1:25;},
+    evaluate(p,darts){const n=this.tn(p.t.round);let h=0;for(const d of darts)if(d.n===n&&d.mod==="D")h++;
+      return{status:darts.length>=3?"done":"open",used:darts.length,sum:h};},
+    apply(p,thrown,ev){const n=this.tn(p.t.round),dv=n===25?50:2*n,t=p.t;t.score+=ev.sum?ev.sum*dv:-dv;t.hits+=ev.sum;t.round++;
+      if(t.score<=0){t.done=true;t.out=true;speak("Game over.");}
+      else if(t.round>=21){t.done=true;speak("Game shot! "+t.score+" points.",false,true);}
+      else speak(t.score+".");},
+    big(p){return p.t.score;},
+    sub(p){return "Runde "+Math.min(21,p.t.round+1)+"/21 · "+p.t.hits+" Treffer";},
+    hint(p){const n=this.tn(p.t.round);return "Ziel: "+(n===25?"Bull 50":"D"+n)+" · 3 Darts";},
+    pendTxt(ev){return ev.sum+" Treffer";},
+    result(p){const t=p.t;return{main:t.out?"ausgeschieden (Runde "+t.round+")":t.score+" Punkte",val:t.out?null:t.score,lower:false,cols:[["Treffer",t.hits]]};}
+  },
+  c121:Object.assign({},CO,{
+    title(){return "121";},key(){return "c121";},
+    init(p){CO.setup(p,{ladder:true,target:121,per:9,rounds:S.tro.c121Rounds});},
+    result(p){const t=p.t;return{main:t.best?"Höchstes Finish: "+t.best:"kein Finish",val:t.best||null,lower:false,cols:[["Finishes",t.hits+"/"+t.rounds],["Endziel",t.target]]};}
+  }),
+  co:Object.assign({},CO,{
+    title(){return "Checkout "+S.tro.coRange+" · "+S.tro.coDarts+" Darts";},key(){return "co"+S.tro.coRange+"/"+S.tro.coDarts;},
+    init(p){const r=S.tro.coRange.split("-").map(Number),o={ladder:false,range:r,per:S.tro.coDarts,rounds:S.tro.coRounds};o.target=CO.rnd(o);CO.setup(p,o);},
+    result(p){const t=p.t;return{main:t.hits+"/"+t.rounds+" ("+Math.round(100*t.hits/t.rounds)+" %)",val:t.hits,lower:false,cols:[["⌀ Darts je Finish",t.hits?(t.hitDarts/t.hits).toFixed(1):"–"]]};}
+  }),
+  score:{
+    title(){return "Scoring · "+S.tro.scoreDarts+" Darts";},key(){return "score"+S.tro.scoreDarts;},
+    init(p){p.t={total:0,darts:0,max:S.tro.scoreDarts,c100:0,c140:0,c180:0,t20:0,done:false};},
+    avg(t){return t.darts?(t.total/t.darts*3).toFixed(1):"–";},
+    evaluate(p,darts){return{status:darts.length>=3?"done":"open",used:darts.length,sum:sumDarts(darts)};},
+    apply(p,thrown,ev){const t=p.t;t.total+=ev.sum;t.darts+=3;if(ev.sum===180)t.c180++;else if(ev.sum>=140)t.c140++;else if(ev.sum>=100)t.c100++;
+      t.t20+=thrown.filter(d=>d.n===20&&d.mod==="T").length;sayScore(ev.sum);if(t.darts>=t.max)t.done=true;},
+    big(p,ev){return p.t.total+(ev?ev.sum:0);},
+    sub(p){return "⌀ "+this.avg(p.t)+" · "+p.t.darts+"/"+p.t.max+" Darts";},
+    hint(){return "Punkten, am besten auf die Triple 20";},
+    result(p){const t=p.t;return{main:"⌀ "+this.avg(t),val:t.darts?+(t.total/t.darts*3).toFixed(1):null,lower:false,cols:[["Punkte",t.total],["100+",t.c100],["140+",t.c140],["180",t.c180],["T20",t.t20]]};}
+  },
+  shang:{
+    title(){return "Shanghai · "+S.tro.shRounds+" Runden";},key(){return "shang"+S.tro.shRounds;},
+    init(p){p.t={score:0,round:0,rounds:S.tro.shRounds,done:false,sh:false};},
+    evaluate(p,darts){const n=p.t.round+1;let s=0;const m={};for(const d of darts)if(d.n===n){s+=d.value;m[d.mod]=1;}
+      const sh=!!(m.S&&m.D&&m.T);return{status:darts.length>=3?(sh?"win":"done"):"open",used:darts.length,sum:s,sh};},
+    apply(p,thrown,ev){const t=p.t;t.score+=ev.sum;t.round++;
+      if(ev.sh){t.sh=true;S.players.forEach(q=>{q.t.done=true;});speak("Shanghai! "+p.name+" wins!",false,true);return;}
+      sayScore(ev.sum);if(t.round>=t.rounds)t.done=true;},
+    big(p,ev){return p.t.score+(ev?ev.sum:0);},
+    sub(p){return "Runde "+Math.min(p.t.rounds,p.t.round+1)+"/"+p.t.rounds;},
+    hint(p){return "Ziel: Feld "+(p.t.round+1)+" (Single, Doppel und Triple zählen)";},
+    pendTxt(ev){return ev.sh?"SHANGHAI!":"Aufnahme: "+ev.sum;},
+    result(p){const t=p.t;return{main:t.score+" Punkte"+(t.sh?" · SHANGHAI":""),val:t.score,lower:false,cols:[["Runden",t.round+"/"+t.rounds]]};}
+  }
+};
+function startTraining(){
+  S.mode=S.trSel;const G=TR[S.mode];
+  const ps=S.names.map((n,i)=>mkPlayer("p"+i,n.trim()||("Spieler "+(i+1))));ps.forEach(p=>G.init(p));
+  S.gid++;S.hist=[];S.players=ps;S.turn=0;S.darts=[];S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{});}catch(e){}
+  if(S.opt.cam)cam.start();
+  speak("Game on!",false,true);if(G.announce)G.announce(ps[0]);render();
+}
+function trCommit(){
+  clearPending();
+  const cp=S.players[S.turn],G=TR[S.mode],ev=G.evaluate(cp,S.darts);if(ev.status==="open")return;
+  const thrown=S.darts.slice(0,ev.used);
+  S.hist.push({players:JSON.parse(JSON.stringify(S.players)),turn:S.turn,currentLeg:S.currentLeg,legStarter:S.legStarter,darts:thrown.map(d=>Object.assign({},d)),ai:false});
+  if(S.hist.length>40)S.hist.shift();
+  S.darts=[];S.editIdx=-1;S.modifier="S";cam.waitClear();
+  G.apply(cp,thrown,ev);
+  if(S.players.every(p=>p.t.done)){trFinish();render();return;}
+  let n=S.turn;do{n=(n+1)%S.players.length;}while(S.players[n].t.done);S.turn=n;
+  if(G.announce)G.announce(S.players[n]);
+  render();
+}
+function trFinish(){
+  const G=TR[S.mode],best=store.get("dart501best",{});
+  S.players.forEach(p=>{const r=G.result(p),k=G.key()+"|"+p.name,old=best[k];p.t.oldBest=old==null?null:old;
+    if(r.val!=null&&(old==null||(r.lower?r.val<old:r.val>old))){best[k]=r.val;p.t.newBest=true;}});
+  store.set("dart501best",best);S.screen="trEnd";
+}
+
 /* ---- Spielablauf ---- */
 function startGame(){
   const ps=S.names.map((n,i)=>mkPlayer("p"+i,n.trim()||("Spieler "+(i+1))));
   if(S.withAI)ps.push(mkPlayer("ai","KI",true));
-  S.gid++;S.hist=[];S.players=ps;S.turn=0;S.darts=[];S.currentLeg=1;S.legStarter=0;S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
+  S.mode="501";S.gid++;S.hist=[];S.players=ps;S.turn=0;S.darts=[];S.currentLeg=1;S.legStarter=0;S.winner=null;S.legWinner=null;S.editIdx=-1;S.screen="game";
   try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{});}catch(e){}
   if(S.opt.cam)cam.start();
   speak("Game on!",false,true);render();maybeAI();
 }
 function resetAll(){
-  clearPending();S.gid++;S.screen="home";S.players=[];S.darts=[];S.winner=null;S.legWinner=null;S.menu=false;S.settings=false;S.editIdx=-1;
+  clearPending();S.gid++;S.mode="501";S.screen="home";S.players=[];S.darts=[];S.winner=null;S.legWinner=null;S.menu=false;S.settings=false;S.editIdx=-1;
   cam.stop();try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}render();
 }
 function clearPending(){if(S.pending&&S.pending.t)clearInterval(S.pending.t);S.pending=null;}
@@ -421,9 +554,9 @@ function inputDart(d,fromCam){
   const cp=S.players[S.turn];
   if(S.screen!=="game"||!cp||cp.isAI||S.legWinner)return false;
   if(S.editIdx>=0&&S.editIdx<S.darts.length){S.darts[S.editIdx]=d;S.editIdx=-1;}
-  else{if(evaluate(cp.score,S.darts).status!=="open")return false;S.darts.push(d);}
+  else{if(evalNow(cp,S.darts).status!=="open")return false;S.darts.push(d);}
   S.modifier="S";
-  const ev=evaluate(cp.score,S.darts);
+  const ev=evalNow(cp,S.darts);
   if(ev.status!=="open")S.darts=S.darts.slice(0,ev.used);
   if(fromCam&&S.opt.sayDarts)speak(d.say);
   clearPending();
@@ -432,6 +565,7 @@ function inputDart(d,fromCam){
   return true;
 }
 function commit(){
+  if(S.mode!=="501")return trCommit();
   clearPending();
   const cp=S.players[S.turn];if(!cp)return;
   const ev=evaluate(cp.score,S.darts);if(ev.status==="open")return;
@@ -553,7 +687,7 @@ const cam={on:false,stream:null,state:"off",W:480,H:360,cv:document.createElemen
   clearNow(){if(this.on){this.empty=this.cur=this.prev;this.state="ready";this.seen=0;this.lastTip=null;this.drawOverlay();}},
   accepts(){
     const cp=S.players[S.turn];
-    return S.screen==="game"&&cp&&!cp.isAI&&!S.legWinner&&!S.menu&&!S.settings&&S.editIdx<0&&evaluate(cp.score,S.darts).status==="open";
+    return S.screen==="game"&&cp&&!cp.isAI&&!S.legWinner&&!S.menu&&!S.settings&&S.editIdx<0&&evalNow(cp,S.darts).status==="open";
   },
   /* Farbdifferenz je Bildpunkt (größter Kanalunterschied), nur innerhalb der Board-Maske */
   count(a,b,T,out){
@@ -669,7 +803,7 @@ function render(){
   if(S.screen==="home"){
     bot.innerHTML="";
     top.innerHTML='<div class="center"><div style="text-align:center"><div style="font-size:4rem;line-height:1">🎯</div><div class="logo">DART 501</div><div class="sub">DOPPEL RAUS</div></div>'
-      +'<div class="card" style="max-width:380px"><button class="btn btn-g mb8" data-a="setup">🎮  SPIEL STARTEN</button>'
+      +'<div class="card" style="max-width:380px"><button class="btn btn-g mb8" data-a="setup">🎮  SPIEL STARTEN</button><button class="btn btn-ghost mb8" data-a="training">🏋  TRAINING</button>'
       +'<button class="btn btn-ghost" data-a="settings">⚙  Einstellungen</button>'+fsBtn("btn btn-ghost\" style=\"margin-top:8px")+'</div></div>';
   }else if(S.screen==="setup"){
     bot.innerHTML="";
@@ -685,6 +819,33 @@ function render(){
       +'<table class="sum"><thead><tr><th>SPIELER</th><th class="r">LEGS</th><th class="r">WÜRFE</th><th class="r">⌀</th><th class="r">TRIPLE</th></tr></thead><tbody>'
       +S.players.slice().sort((a,b)=>b.legs-a.legs||a.dartsThrown-b.dartsThrown).map(p=>'<tr class="'+(p.id===w.id?"win":"")+'"><td><b>'+(p.id===w.id?"🏆 ":"")+esc(p.name)+'</b></td><td class="r">'+p.legs+'</td><td class="r">'+p.dartsThrown+'</td><td class="r" style="color:#3dff6e">'+matchAvg(p)+'</td><td class="r" style="color:#ff7a3d">'+p.triplesThrown+'</td></tr>').join("")
       +'</tbody></table><hr class="divider"><button class="btn btn-g mb8" data-a="home">NEUES SPIEL</button>'+(canUndoVisit()?'<button class="btn btn-ghost btn-sm" data-a="undoVisit">⟲ Letzte Aufnahme zurücknehmen</button>':"")+'</div>';
+  }else if(S.screen==="trSetup"){
+    bot.innerHTML="";const sel=TR_LIST.find(g=>g[0]===S.trSel),o=S.tro;
+    const opt=(k,vals)=>'<div class="leg-opts mb12">'+vals.map(v=>'<button class="leg-opt'+(String(o[k])===String(v[0])?" sel":"")+'" data-a="tro" data-k="'+k+'" data-v="'+v[0]+'">'+v[1]+'</button>').join("")+'</div>';
+    let oh="";
+    if(S.trSel==="atc")oh=opt("atc",[["S","Alle Felder"],["D","Nur Doppel"],["T","Nur Triple"]]);
+    if(S.trSel==="co")oh='<div class="sec">Bereich</div>'+opt("coRange",[["40-100","40–100"],["61-120","61–120"],["81-140","81–140"],["100-170","100–170"]])
+      +'<div class="sec">Darts je Finish</div>'+opt("coDarts",[[3,"3"],[6,"6"],[9,"9"]])+'<div class="sec">Runden</div>'+opt("coRounds",[[10,"10"],[20,"20"]]);
+    if(S.trSel==="c121")oh='<div class="sec">Versuche</div>'+opt("c121Rounds",[[10,"10"],[20,"20"]]);
+    if(S.trSel==="score")oh='<div class="sec">Anzahl Darts</div>'+opt("scoreDarts",[[30,"30"],[60,"60"],[99,"99"]]);
+    if(S.trSel==="shang")oh='<div class="sec">Runden</div>'+opt("shRounds",[[7,"7"],[20,"20"]]);
+    top.innerHTML='<div class="card" style="margin-top:16px"><h2 style="font-size:1.2rem;margin-bottom:12px">Training</h2>'
+      +'<div class="trgrid">'+TR_LIST.map(g=>'<button class="leg-opt'+(g[0]===S.trSel?" sel":"")+'" data-a="trSel" data-v="'+g[0]+'">'+g[1]+'</button>').join("")+'</div>'
+      +'<div style="color:#8a8ac0;font-size:.95rem;margin:12px 0">'+sel[2]+'</div>'+oh
+      +'<hr class="divider"><div class="sec">Spieler</div>'
+      +S.names.map((n,i)=>'<div class="row"><input class="inp" data-i="name" data-v="'+i+'" value="'+esc(n)+'" placeholder="Spieler '+(i+1)+'">'+(S.names.length>1?'<button class="btn btn-ghost btn-sm" style="width:auto;color:#ff3355" data-a="rmName" data-v="'+i+'">✕</button>':"")+'</div>').join("")
+      +(S.names.length<4?'<button class="btn btn-ghost mb12" data-a="addName">+ Spieler hinzufügen</button>':"")
+      +'<button class="btn btn-g mb8" data-a="trStart">TRAINING STARTEN</button><button class="btn btn-ghost" data-a="home">← Zurück</button></div>';
+  }else if(S.screen==="trEnd"){
+    bot.innerHTML="";const G=TR[S.mode],rs=S.players.map(p=>({p,r:G.result(p)}));
+    rs.sort((a,b)=>(a.r.val==null)-(b.r.val==null)||(a.r.lower?a.r.val-b.r.val:b.r.val-a.r.val));
+    top.innerHTML='<div class="card" style="margin-top:16px"><div class="trophy">🎯</div><div class="sec" style="text-align:center">TRAINING BEENDET</div><div class="wname" style="font-size:1.6rem">'+esc(G.title())+'</div><hr class="divider">'
+      +rs.map(x=>'<div class="pcard"><div style="flex:1;min-width:0"><div class="pname">'+esc(x.p.name)+(x.p.t.newBest?' <span class="tag tag-g">NEUER BESTWERT</span>':"")+'</div>'
+        +'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">'+x.r.cols.map(c=>'<span class="pill" style="color:#9a9ad0">'+esc(c[0])+': '+esc(c[1])+'</span>').join("")
+        +(x.p.t.oldBest!=null?'<span class="pill" style="color:#7070b0">Bisher bester: '+esc(x.p.t.oldBest)+'</span>':"")+'</div></div>'
+        +'<div style="text-align:right;font-weight:700;font-size:1.25rem;color:#3dff6e;max-width:55%">'+esc(x.r.main)+'</div></div>').join("")
+      +'<hr class="divider"><button class="btn btn-g mb8" data-a="trStart">NOCHMAL</button><button class="btn btn-ghost mb8" data-a="training">Anderes Training</button><button class="btn btn-ghost mb8" data-a="home">Hauptmenü</button>'
+      +(canUndoVisit()?'<button class="btn btn-ghost btn-sm" data-a="undoVisit">⟲ Letzte Aufnahme zurücknehmen</button>':"")+'</div>';
   }else if(S.screen==="game"){renderGame(top,bot);}
   renderOvl();
 }
@@ -706,15 +867,17 @@ function boardSvg(lock){
   return h+'</svg>';
 }
 function renderGame(top,bot){
-  const cp=S.players[S.turn],ev=evaluate(cp.score,S.darts),liveRem=cp.score-ev.sum,total=S.legGoal*2-1;
+  const tr=S.mode!=="501",G=tr?TR[S.mode]:null;
+  const cp=S.players[S.turn],ev=evalNow(cp,S.darts),liveRem=tr?-1:cp.score-ev.sum,total=S.legGoal*2-1;
   const legDarts=S.players.reduce((s,p)=>s+p.legDartsThrown,0)+(cp.isAI?0:0);
-  top.innerHTML='<div class="game-hdr"><div class="hdr-title">'+(S.legGoal===1?"1 LEG":"BEST OF "+total)+'</div><div class="mono" style="font-size:.85rem;color:#7070b0">'+legDarts+' Würfe</div><div class="hdr-info mono">LEG '+S.currentLeg+(S.legGoal>1?"/"+total:"")+'</div><div style="display:flex;gap:6px">'+(fsCan()?'<button class="menu-btn" data-a="fs" aria-label="Vollbild">'+(fsOn()?"⤡":"⛶")+'</button>':"")+'<button class="menu-btn" data-a="menu" aria-label="Menü">≡</button></div></div>'
+  top.innerHTML='<div class="game-hdr"><div class="hdr-title">'+(tr?esc(G.title()).toUpperCase():S.legGoal===1?"1 LEG":"BEST OF "+total)+'</div><div class="mono" style="font-size:.85rem;color:#7070b0">'+(tr?"":legDarts+' Würfe')+'</div><div class="hdr-info mono">'+(tr?"TRAINING":'LEG '+S.currentLeg+(S.legGoal>1?"/"+total:""))+'</div><div style="display:flex;gap:6px">'+(fsCan()?'<button class="menu-btn" data-a="fs" aria-label="Vollbild">'+(fsOn()?"⤡":"⛶")+'</button>':"")+'<button class="menu-btn" data-a="menu" aria-label="Menü">≡</button></div></div>'
     +S.players.map((p,i)=>'<div class="pcard'+(i===S.turn?" active":"")+'"><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap"><span class="pname">'+esc(p.name)+'</span>'
       +(p.isAI?'<span class="tag tag-p">KI</span>':"")+(i===S.turn?'<span class="tag tag-g">DRAN</span>':"")+'</div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
-      +(S.legGoal>1?'<div class="dots">'+Array.from({length:S.legGoal},(_,j)=>'<div class="dot'+(j<p.legs?" won":"")+'"></div>').join("")+'</div>':"")
-      +'<span class="pill" style="color:#3dff6e">⌀'+legAvg(p)+'</span><span class="pill" style="color:#7070b0">'+p.legDartsThrown+'🎯</span>'
-      +p.history.slice(-3).map(h=>'<span class="chip">'+h+'</span>').join("")+'</div></div>'
-      +'<div style="text-align:right"><div class="pscore">'+(i===S.turn?(ev.status==="bust"?p.score:liveRem):p.score)+'</div></div></div>').join("");
+      +(tr?'<span class="pill" style="color:#9a9ad0">'+esc(G.sub(p))+'</span>'+(p.t.done?'<span class="tag tag-g">FERTIG</span>':""):
+        (S.legGoal>1?'<div class="dots">'+Array.from({length:S.legGoal},(_,j)=>'<div class="dot'+(j<p.legs?" won":"")+'"></div>').join("")+'</div>':"")
+        +'<span class="pill" style="color:#3dff6e">⌀'+legAvg(p)+'</span><span class="pill" style="color:#7070b0">'+p.legDartsThrown+'🎯</span>'
+        +p.history.slice(-3).map(h=>'<span class="chip">'+h+'</span>').join(""))+'</div></div>'
+      +'<div style="text-align:right"><div class="pscore">'+(tr?esc(G.big(p,i===S.turn?ev:null)):i===S.turn?(ev.status==="bust"?p.score:liveRem):p.score)+'</div></div></div>').join("");
   const hintR=ev.status==="open"?CHECKOUTS[liveRem]:null,showHint=hintR&&hintR.split(" ").length<=3-S.darts.length;
   const lock=cp.isAI||(S.pending&&S.editIdx<0);
   let h='<div class="card incard"><div class="in-info"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-weight:700">'+esc(cp.name)+(cp.isAI?" wirft …":"")+'</div><div class="mono" style="font-size:.8rem;color:#6a6aa5">'+(S.editIdx>=0?"PFEIL "+(S.editIdx+1)+" ÄNDERN":"PFEIL "+Math.min(3,S.darts.length+1)+"/3")+'</div></div><div class="slots">';
@@ -724,11 +887,13 @@ function renderGame(top,bot){
     h+='<div class="'+c+'" data-a="slot" data-v="'+i+'">'+(d?'<div style="font-weight:700;font-size:1.05rem">'+d.label+'</div><div style="font-size:.68rem;opacity:.6">+'+d.value+'</div>':'<div style="font-size:1.1rem">'+(i===S.darts.length?"?":"·")+'</div>')+'</div>';}
   h+='</div>';
   if(S.pending){
-    const txt=ev.status==="bust"?"Überworfen":ev.status==="win"?"Checkout! "+ev.sum:"Aufnahme: "+ev.sum;
+    const txt=tr&&G.pendTxt?G.pendTxt(ev):ev.status==="bust"?"Überworfen":ev.status==="win"?"Checkout! "+ev.sum:"Aufnahme: "+ev.sum;
     h+='<div class="pend"><div class="t">'+txt+(S.pending.auto?" · wird in "+S.pending.left+" s übernommen":"")+'</div><div class="row" style="margin:0"><button class="btn btn-g btn-sm" data-a="ok">✓ Stimmt</button><button class="btn btn-ghost btn-sm" data-a="fix">Ändern</button></div>'
       +(S.pending.auto?"":'<div style="text-align:center;color:#6a6aa5;font-size:.85rem;margin-top:6px">Pfeil antippen, dann richtigen Wert wählen.</div>')+'</div>';
   }
-  if(showHint)h+='<div class="hint'+(liveRem<=40?" g":"")+'">💡 '+liveRem+' → '+hintR+'</div>';
+  const trHint=tr?G.hint(cp,ev):null;
+  if(tr){if(trHint)h+='<div class="hint g">'+esc(trHint)+'</div>';}
+  else if(showHint)h+='<div class="hint'+(liveRem<=40?" g":"")+'">💡 '+liveRem+' → '+hintR+'</div>';
   const undoBtn=(!cp.isAI&&S.darts.length)?'<button class="btn btn-ghost btn-sm" data-a="undo">↩ Letzten Pfeil rückgängig</button>':"";
   h+='<div class="undo-info">'+undoBtn+'</div></div><div class="in-pad">';
   if(cp.isAI)h+='<div class="ai-wait">🎯 '+esc(cp.name)+' wirft …</div>';
@@ -786,6 +951,10 @@ document.addEventListener("click",async e=>{
   switch(a){
     case"fs":fsToggle();return;
     case"setup":S.screen="setup";break;
+    case"training":S.mode="501";S.players=[];S.screen="trSetup";break;
+    case"trSel":S.trSel=v;break;
+    case"tro":S.tro[el.dataset.k]=isNaN(+v)?v:+v;store.set("dart501tro",S.tro);break;
+    case"trStart":startTraining();return;
     case"home":resetAll();return;
     case"addName":S.names.push("Spieler "+(S.names.length+1));break;
     case"rmName":S.names.splice(+v,1);break;
